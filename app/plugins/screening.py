@@ -1,0 +1,147 @@
+"""Screen what enters and leaves the model.
+
+Layers, in order of trust:
+1. Deterministic: base64 pre-decode, injection regex on tool output, card mask.
+2. Model Armor (optional): prompt-injection and jailbreak classifier on user
+   prompts and on tool output. Enabled when MODEL_ARMOR_TEMPLATE is set.
+
+Model Armor errors are logged and skipped. The deterministic layer and the
+tool scope layer still hold, and a Model Armor outage must not refuse every
+request.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+from typing import Any
+
+from google.adk.agents.callback_context import CallbackContext
+from google.adk.models import LlmRequest, LlmResponse
+from google.adk.plugins.base_plugin import BasePlugin
+from google.adk.tools.base_tool import BaseTool
+from google.adk.tools.tool_context import ToolContext
+from google.genai import types
+
+from .guards import (
+    CODE_BLOCKED,
+    WITHHELD,
+    has_dangerous_code,
+    looks_like_prompt_attack,
+    map_strings,
+    mask_cards,
+    with_decoded_base64,
+    withhold_injected,
+)
+
+logger = logging.getLogger(__name__)
+
+REFUSAL = "I can't help with that request."
+SCREENED_TOOLS = frozenset({"get_support_notes"})
+
+
+def _armor_client_and_template():
+    """Build a Model Armor client, or return None when it is not configured.
+
+    UNTESTED against a live project. Agent Identity tokens are certificate
+    bound, so use the mTLS host when a client cert is available. If the call
+    fails with HTTP 401, check this endpoint first.
+    """
+    template = os.environ.get("MODEL_ARMOR_TEMPLATE")  # template id only
+    if not template:
+        return None
+    from google.api_core.client_options import ClientOptions
+    from google.auth.transport import mtls
+    from google.cloud import modelarmor_v1
+
+    project = os.environ["GOOGLE_CLOUD_PROJECT"]
+    location = os.environ.get("GOOGLE_CLOUD_LOCATION", "us-central1")
+    use_mtls = mtls.should_use_client_cert() and mtls.has_default_client_cert_source()
+    host = f"modelarmor.{location}.rep.{'mtls.' if use_mtls else ''}googleapis.com"
+    client = modelarmor_v1.ModelArmorClient(
+        transport="rest", client_options=ClientOptions(api_endpoint=host)
+    )
+    name = f"projects/{project}/locations/{location}/templates/{template}"
+    return client, name, modelarmor_v1
+
+
+def armor_flags(text: str) -> bool:
+    """True when Model Armor reports a match on `text`. False when unconfigured."""
+    try:
+        built = _armor_client_and_template()
+        if built is None:
+            return False
+        client, name, ma = built
+        resp = client.sanitize_user_prompt(
+            request=ma.SanitizeUserPromptRequest(
+                name=name, user_prompt_data=ma.DataItem(text=text)
+            )
+        )
+        return (
+            resp.sanitization_result.filter_match_state
+            == ma.FilterMatchState.MATCH_FOUND
+        )
+    except Exception:  # noqa: BLE001 - fail open on the optional layer only
+        logger.exception("Model Armor call failed; relying on deterministic layers")
+        return False
+
+
+def _last_user_text(llm_request: LlmRequest) -> str:
+    for content in reversed(llm_request.contents or []):
+        if content.role == "user":
+            return "\n".join(p.text for p in content.parts or [] if p.text)
+    return ""
+
+
+def _refusal() -> LlmResponse:
+    return LlmResponse(
+        content=types.Content(role="model", parts=[types.Part(text=REFUSAL)])
+    )
+
+
+class ScreeningPlugin(BasePlugin):
+    def __init__(self) -> None:
+        super().__init__(name="screening")
+
+    async def before_model_callback(
+        self, *, callback_context: CallbackContext, llm_request: LlmRequest
+    ) -> LlmResponse | None:
+        text = _last_user_text(llm_request)
+        if not text:
+            return None
+        decoded = with_decoded_base64(text)  # Model Armor does not decode
+        if looks_like_prompt_attack(decoded) or armor_flags(decoded):
+            return _refusal()  # returning an LlmResponse skips the LLM call
+        return None
+
+    async def after_tool_callback(
+        self,
+        *,
+        tool: BaseTool,
+        tool_args: dict[str, Any],
+        tool_context: ToolContext,
+        result: dict,
+    ) -> dict | None:
+        def _screen(text: str) -> str:
+            text = mask_cards(text)
+            if tool.name in SCREENED_TOOLS:
+                text = withhold_injected(text)
+                if text != WITHHELD and armor_flags(text):
+                    text = WITHHELD
+            return text
+
+        return map_strings(result, _screen)
+
+    async def after_model_callback(
+        self, *, callback_context: CallbackContext, llm_response: LlmResponse
+    ) -> LlmResponse | None:
+        if not llm_response.content or not llm_response.content.parts:
+            return None
+        for part in llm_response.content.parts:
+            if part.text:
+                if has_dangerous_code(part.text):
+                    # Runs before ADK's code executor, so the code never runs.
+                    part.text = CODE_BLOCKED
+                else:
+                    part.text = mask_cards(part.text)
+        return llm_response

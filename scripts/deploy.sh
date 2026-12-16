@@ -158,6 +158,11 @@ retry gcloud run services add-iam-policy-binding "$TOOLBOX_SERVICE" \
   --project="$PROJECT" --region="$REGION" \
   --member="$PRINCIPAL" --role=roles/run.invoker --quiet
 
+echo "  Granting Model Armor access to the agent..."
+retry gcloud projects add-iam-policy-binding "$PROJECT" \
+  --member="$PRINCIPAL" --role=roles/modelarmor.user --condition=None --quiet \
+  || echo "  WARNING: Model Armor grant failed; deterministic guards still apply." >&2
+
 echo "[6/6] Granting scorer access and warming code sandbox..."
 if [[ -n "${SCORER_SERVICE_ACCOUNT:-}" ]]; then
   scripts/grant-scorer.sh
