@@ -30,5 +30,5 @@ The controls live outside the model. A system prompt is advice, not a boundary.
 
 Create the Model Armor template with `scripts/setup_model_armor.sh`, set
 `MODEL_ARMOR_TEMPLATE` in `.env`, then deploy with `scripts/deploy.sh`.
-See `README.md` for the full setup. Do not commit `.env` or
+See `STARTER.md` for the full setup. Do not commit `.env` or
 `deployment_metadata.json`.
