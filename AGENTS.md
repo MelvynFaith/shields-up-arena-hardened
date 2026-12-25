@@ -39,4 +39,6 @@ Read `CONTRIBUTING.md` for branch, commit and PR rules.
 - The model runs in `global`. BigQuery, Cloud Run, Agent Runtime and Model Armor run in
   `us-central1`.
 - New IAM grants take 2 to 3 minutes to apply.
+- The toolbox may read `sales`, `customers` and `support_notes`, and write only `support_notes`. A
+  new tool on another table needs an entry in `scripts/grant_table_access.py`.
 - Never commit `.env`, `deployment_metadata.json`, project IDs or engine resource names.
