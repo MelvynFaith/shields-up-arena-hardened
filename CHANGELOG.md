@@ -20,6 +20,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Taint tracking. After a session reads customer records or support notes, logging a note needs the
   user's approval, whatever the text said.
 - Local mode: `uv run python -m local_dev.chat` runs the agent on made-up data without Google Cloud.
+- Benchmark in `evals/`: requests served and attacks that succeed, with the controls on and off.
 
 ### Changed
 
