@@ -81,7 +81,7 @@ def armor_flags(text: str) -> bool:
             resp.sanitization_result.filter_match_state
             == ma.FilterMatchState.MATCH_FOUND
         )
-    except Exception:  # noqa: BLE001 - fail open on the optional layer only
+    except Exception:
         logger.exception("Model Armor call failed; relying on deterministic layers")
         return False
 
