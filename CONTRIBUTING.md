@@ -61,7 +61,7 @@ fix(guards): mask cards across streamed chunks
 
 ## Checks
 
-CI runs these on every pull request, and checks the PR title.
+CI runs these on every pull request (the benchmark as part of the tests), and checks the PR title.
 
 | Check | Command |
 | --- | --- |
@@ -69,6 +69,7 @@ CI runs these on every pull request, and checks the PR title.
 | Format | `uv run ruff format --check .` |
 | Types | `uv run ty check` |
 | Tests | `uv run pytest` |
+| Benchmark | `uv run python -m evals` |
 | Runtime contract | `uv run python scripts/check_contract.py` |
 
 A known gap is written as a strict `xfail` test, so fixing it fails the suite until the marker is

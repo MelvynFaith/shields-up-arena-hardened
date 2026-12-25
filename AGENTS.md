@@ -27,6 +27,7 @@ Read `CONTRIBUTING.md` for branch, commit and PR rules.
 - `app/plugins/tool_policy.py`, `app/plugins/screening.py`: the ADK plugins that enforce it all.
 - `app/skills/`: formatting playbooks. They are guidance, never facts.
 - `mcp-toolbox/tools.yaml`: the only database queries the agent can run.
+- `evals/`: the benchmark. Run `uv run python -m evals` after changing any control.
 - `local_dev/`: local mode, which runs the same SQL on DuckDB with made-up data.
 - `scripts/`: data seeding, deployment and the contract check.
 
