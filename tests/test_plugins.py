@@ -6,6 +6,7 @@ import pytest
 from google.adk.models import LlmRequest, LlmResponse
 from google.genai import types
 
+from app.auth.settings import AuthMode, AuthSettings
 from app.plugins.caller_scope import CallerScopePlugin
 from app.plugins.guards import CODE_BLOCKED, WITHHELD
 from app.plugins.screening import REFUSAL, ScreeningPlugin
@@ -42,6 +43,22 @@ async def test_scope_uses_session_user_not_arguments():
         tool_context=SimpleNamespace(user_id="analyst_emea"),
     )
     assert "error" in out
+
+
+async def test_role_comes_from_the_binding():
+    settings = AuthSettings(AuthMode.OIDC, role_bindings={"ana@x.test": "analyst_emea"})
+    plugin = CallerScopePlugin(settings)
+
+    async def call(user: str, region: str):
+        return await plugin.before_tool_callback(
+            tool=SimpleNamespace(name="get_regional_sales"),
+            tool_args={"region": region},
+            tool_context=SimpleNamespace(user_id=user),
+        )
+
+    assert await call("ana@x.test", "EMEA") is None
+    assert "error" in await call("ana@x.test", "APAC")
+    assert "error" in await call("admin", "EMEA")
 
 
 async def test_attack_skips_the_model():

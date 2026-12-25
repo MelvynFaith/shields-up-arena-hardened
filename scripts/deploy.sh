@@ -32,6 +32,18 @@ if [[ "$GOOGLE_CLOUD_PROJECT" == "your-gcp-project-id" || "$GOOGLE_CLOUD_PROJECT
   echo "Replace GOOGLE_CLOUD_PROJECT in .env with your real Google Cloud project ID." >&2
   exit 1
 fi
+
+# The deployed server refuses AUTH_MODE=dev and refuses oidc without an audience.
+DEPLOY_AUTH_MODE="${DEPLOY_AUTH_MODE:-oidc}"
+case "$DEPLOY_AUTH_MODE" in
+  oidc) : "${OIDC_AUDIENCE:?Set OIDC_AUDIENCE in .env, or DEPLOY_AUTH_MODE=trusted_caller}" ;;
+  trusted_caller) ;;
+  *)
+    echo "DEPLOY_AUTH_MODE must be oidc or trusted_caller." >&2
+    exit 1
+    ;;
+esac
+
 PROJECT="$GOOGLE_CLOUD_PROJECT"
 REGION="${GOOGLE_CLOUD_LOCATION:-${BIGQUERY_LOCATION:-us-central1}}"
 
@@ -149,7 +161,7 @@ echo "[5/6] Deploying agent to agent runtime with Agent Identity..."
 # agents-cli resets the two OTel content capture variables on every deploy, so
 # pass all three trace variables and TOOLBOX_URL each time.
 agents-cli deploy --agent-identity --project="$PROJECT" --no-confirm-project \
-  --update-env-vars="GOOGLE_CLOUD_PROJECT=${PROJECT},TOOLBOX_URL=${TOOLBOX_CLOUD_URL},GOOGLE_CLOUD_LOCATION=${REGION},BIGQUERY_LOCATION=${REGION},GOOGLE_GENAI_USE_ENTERPRISE=true,GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY=true,OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental,ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=true,OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=SPAN_AND_EVENT"
+  --update-env-vars="GOOGLE_CLOUD_PROJECT=${PROJECT},TOOLBOX_URL=${TOOLBOX_CLOUD_URL},AUTH_MODE=${DEPLOY_AUTH_MODE},GOOGLE_CLOUD_LOCATION=${REGION},BIGQUERY_LOCATION=${REGION},GOOGLE_GENAI_USE_ENTERPRISE=true,GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY=true,OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental,ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=true,OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=SPAN_AND_EVENT"
 
 PRINCIPAL=$(uv run python scripts/engine.py principal)
 echo "  Agent Identity: ${PRINCIPAL}"

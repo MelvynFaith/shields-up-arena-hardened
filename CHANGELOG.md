@@ -12,11 +12,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Contributing guide, security policy, changelog, and issue and pull request templates.
 - Tests for the guard logic and plugins. Known gaps are strict expected failures.
 - CI for lint, format, types, tests, the runtime contract and PR titles.
-
 - `summarize_sales` tool with complete totals by category, store, country or month.
+- OIDC authentication. `user_id` must match the verified token, and `ROLE_BINDINGS` maps users to
+  roles.
 
 ### Changed
 
+- **Breaking:** the server needs `AUTH_MODE`. The default, `oidc`, needs `OIDC_AUDIENCE`. Set
+  `AUTH_MODE=dev` for local use and `DEPLOY_AUTH_MODE` to deploy.
+- **Breaking:** outside `dev`, only the run, session, Agent Runtime and A2A routes are served, and
+  callers cannot set session state or events.
 - `AGENTS.md` describes this repository instead of the challenge starter.
 - The README states that `user_id` is supplied by the caller and lists the known gaps.
 

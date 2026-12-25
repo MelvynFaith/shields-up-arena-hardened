@@ -18,6 +18,7 @@ Read `CONTRIBUTING.md` for branch, commit and PR rules.
 
 - `app/agent.py`: the agent, its tools, code executor and plugins.
 - `app/fast_api_app.py`: the server (`/run`, A2A and Agent Runtime routes).
+- `app/auth/`: verifies the caller, binds `user_id` to them and maps users to roles.
 - `app/plugins/guards.py`: guard logic with no ADK imports, so it can be tested offline.
 - `app/plugins/caller_scope.py`, `app/plugins/screening.py`: ADK plugins that call the guard logic.
 - `app/skills/`: formatting playbooks. They are guidance, never facts.

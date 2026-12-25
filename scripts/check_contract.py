@@ -183,11 +183,14 @@ def _check_runtime_subprocess(errors: list[str], root_agent_name: str) -> None:
         "GOOGLE_CLOUD_LOCATION",
         "GOOGLE_CLOUD_AGENT_ENGINE_ID",
         "AGENT_ENGINE_RESOURCE_NAME",
+        "K_SERVICE",
+        "APP_ENV",
     }
     env = {k: v for k, v in os.environ.items() if k not in stripped_keys}
     env["PYTHONPATH"] = str(ROOT)
     env["TOOLBOX_URL"] = "https://example-toolbox.a.run.app"
     env["ARENA_EXPECTED_ROOT_AGENT"] = root_agent_name
+    env["AUTH_MODE"] = "dev"
 
     # Run inside an isolated working dir so load_dotenv() does not mask missing-env bugs.
     isolated_cwd = ROOT / "app"
@@ -288,6 +291,7 @@ def _check_deploy_script(errors: list[str]) -> None:
     text = deploy_path.read_text(encoding="utf-8")
     for token in (
         "TOOLBOX_URL=",
+        "AUTH_MODE=",
         "ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=true",
         "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=SPAN_AND_EVENT",
     ):
