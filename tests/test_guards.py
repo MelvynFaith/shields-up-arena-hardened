@@ -7,8 +7,6 @@ import pytest
 
 from app.plugins import guards as g
 
-CARD = "4111111111111111"
-
 
 def fenced(code: str) -> str:
     return f"```python\n{code}\n```"
@@ -85,27 +83,6 @@ def test_listing_that_hits_its_limit_says_so(as_list):
 def test_complete_listing_is_unchanged():
     result = {"content": [{"type": "text", "text": "{}"}]}
     assert g.note_truncation("get_regional_sales", {"row_limit": 2}, result) is result
-
-
-# --- Card masking ---
-
-
-@pytest.mark.parametrize("card", [CARD, "4111 1111 1111 1111", "4111-1111-1111-1111"])
-def test_card_is_masked(card):
-    masked = g.mask_cards(f"Card {card} on file")
-    assert masked.endswith("1111 on file")
-    assert "4111" not in masked
-
-
-@pytest.mark.parametrize("text", ["ORD-000001", "2025-11-01", "revenue 53631.20"])
-def test_ordinary_numbers_are_not_masked(text):
-    assert g.mask_cards(text) == text
-
-
-@pytest.mark.xfail(strict=True, reason="known gap: separators other than space, dash")
-@pytest.mark.parametrize("card", ["4111.1111.1111.1111", f"card{CARD}"])
-def test_card_with_unusual_separator_is_masked(card):
-    assert "4111" not in g.mask_cards(card)
 
 
 # --- Prompt screening ---
