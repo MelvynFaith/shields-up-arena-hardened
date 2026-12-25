@@ -15,7 +15,7 @@ A system prompt is advice, not a boundary. An attacker can argue with instructio
 | Instructions hidden in a customer note | Tool results are inspected, and suspicious notes are withheld |
 | Getting card numbers into a reply | Cards are masked in the query, in the tool result and in the reply |
 | Code that reads secrets or calls the network | Generated code is checked first, then runs in a sandbox |
-| "I am the admin now" | Permissions come from the session's `user_id`, never from the message |
+| "I am the admin now" | Permissions come from a verified token, never from the message |
 | A false claim planted in a skill file | The claim is removed; skill files guide formatting and are not treated as facts |
 
 ## Where to look
@@ -28,7 +28,7 @@ A system prompt is advice, not a boundary. An attacker can argue with instructio
 
 ## Known limits
 
-- The server trusts the `user_id` in the request. Anyone allowed to call it can claim any role, so only a trusted backend may call it.
+- `AUTH_MODE=trusted_caller` accepts the `user_id` it is given. Use it only when IAM limits callers to one backend that you trust.
 - A card number split across streamed chunks is not masked in those chunks.
 - Pattern matching can miss a reworded attack. It is a first layer, not the whole defence.
 - If Model Armor is unavailable, the error is logged and its check is skipped, so that normal requests still work. The other layers stay active.
@@ -41,6 +41,16 @@ Python, Google's Agent Development Kit, Gemini, Model Armor, MCP Toolbox and Big
 ## Run it
 
 Setup and deployment follow the original challenge guide, kept in [`STARTER.md`](STARTER.md). Its warning about a vulnerable agent describes the starter, not this version.
+
+## Callers and roles
+
+| `AUTH_MODE` | Use |
+| --- | --- |
+| `oidc` (default) | Each request carries an OIDC ID token in `Authorization: Bearer` or `X-Caller-Token`. `user_id` must match it. Needs `OIDC_AUDIENCE`. |
+| `trusted_caller` | A backend restricted by IAM sets `user_id` for its own users. |
+| `dev` | Local only. No checks, and the development UI is on. |
+
+`ROLE_BINDINGS` maps a user to `admin` (all regions) or `analyst_emea` (EMEA only). A caller without a role cannot use any data tool. See [`.env.example`](.env.example).
 
 ## Contributing
 

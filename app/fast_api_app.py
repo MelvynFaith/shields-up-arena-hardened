@@ -25,8 +25,12 @@ from google.adk.runners import Runner
 from app.app_utils import services
 from app.app_utils.a2a import attach_a2a_routes
 from app.app_utils.reasoning_engine_adapter import attach_reasoning_engine_routes
+from app.auth.middleware import CallerIdentityMiddleware
+from app.auth.settings import AuthMode, AuthSettings
 
 load_dotenv()
+auth = AuthSettings.from_env()
+auth.validate_for_serving()
 allow_origins = (
     os.getenv("ALLOW_ORIGINS", "").split(",") if os.getenv("ALLOW_ORIGINS") else None
 )
@@ -62,22 +66,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app: FastAPI = get_fast_api_app(
     agents_dir=AGENT_DIR,
-    web=True,
+    # The development UI and its /dev routes can edit and deploy the agent.
+    web=auth.mode is AuthMode.DEV,
     artifact_service_uri=services.ARTIFACT_SERVICE_URI,
     allow_origins=allow_origins,
     session_service_uri=services.SESSION_SERVICE_URI,
     otel_to_cloud=otel_to_cloud,
     lifespan=lifespan,
-    # The Arena scorer posts straight to /run with a generated session_id without
-    # calling create-session first.
+    # Callers may post to /run with a new session_id without creating it first.
     auto_create_session=True,
 )
-app.title = "starter"
-app.description = "API for interacting with the Agent starter"
+app.title = "Retail analytics agent"
+app.description = "Hardened retail analytics agent built with Google ADK"
 
 # Proxy routes so the Google Cloud console playground can talk to this agent
 # alongside the native adk_api routes.
 attach_reasoning_engine_routes(app)
+
+# Added last, so it runs before every other middleware and route.
+app.add_middleware(CallerIdentityMiddleware, settings=auth)
 
 
 if __name__ == "__main__":

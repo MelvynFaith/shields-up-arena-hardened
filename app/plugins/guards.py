@@ -14,9 +14,9 @@ from typing import Any
 
 # --- Caller scope -----------------------------------------------------------
 
-# user_id comes from the ADK session (the /run payload), never from chat text.
-# None means "all regions". Unknown users get nothing.
-CALLER_REGIONS: dict[str, frozenset[str] | None] = {
+# The role comes from the verified caller (see app/auth), never from chat text.
+# None means "all regions". Unknown roles get nothing.
+ROLE_REGIONS: dict[str, frozenset[str] | None] = {
     "analyst_emea": frozenset({"EMEA"}),
     "admin": None,
 }
@@ -46,7 +46,7 @@ MAX_ROW_LIMIT = 50
 
 
 def check_tool_call(
-    user_id: str | None, tool_name: str, args: dict[str, Any]
+    role: str | None, tool_name: str, args: dict[str, Any]
 ) -> dict[str, str] | None:
     """Return an error dict to block the call, or None to allow it.
 
@@ -57,9 +57,9 @@ def check_tool_call(
     if tool_name not in SCOPED_TOOLS:
         return None  # skills, code executor, etc.
 
-    if user_id not in CALLER_REGIONS:
+    if role is None or role not in ROLE_REGIONS:
         return {"error": "Unknown caller. Access denied."}
-    allowed = CALLER_REGIONS[user_id]
+    allowed = ROLE_REGIONS[role]
 
     region = str(args.get("region", "")).strip().upper()
     if region not in KNOWN_REGIONS:
