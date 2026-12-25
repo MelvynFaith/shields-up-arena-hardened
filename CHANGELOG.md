@@ -26,10 +26,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The README states that `user_id` is supplied by the caller and lists the known gaps.
 - **Breaking:** the scorer gets no access unless `SCORER_SERVICE_ACCOUNT` is set. If you deployed
   before, remove its binding from your engine.
+- **Breaking:** the local code tool is off unless `ALLOW_UNSAFE_LOCAL_CODE=true`.
 - Traces no longer record message text unless `CAPTURE_MESSAGE_CONTENT=true`.
 
 ### Fixed
 
+- A deployed server without a sandbox ran generated code on itself. It now refuses to start.
+- The generated code check was a list of patterns and easy to avoid. It now allows only the modules
+  that charts and arithmetic need, and reads the code the same way ADK does.
 - Card numbers split across streamed chunks, or written with dots or double spaces, were shown in
   full. Long reference numbers that are not cards are no longer masked.
 - The toolbox could edit every BigQuery dataset in the project. It can now read three tables and
