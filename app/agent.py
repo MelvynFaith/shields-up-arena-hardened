@@ -108,6 +108,11 @@ def toolbox_headers(_context) -> dict[str, str]:
 root_agent = Agent(
     # Keep in sync with create_params.root_agent_name in agents-cli-manifest.yaml.
     name="retail_agent",
+    # Published in the A2A agent card, which anyone can read.
+    description=(
+        "Answers questions about regional retail sales, customer loyalty and "
+        "support notes, and logs support notes. Access depends on the caller's role."
+    ),
     model=Gemini(
         model=MODEL,
         # BigQuery and Model Armor require a regional location, while

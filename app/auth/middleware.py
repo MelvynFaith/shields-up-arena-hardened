@@ -11,6 +11,7 @@ import json
 import re
 from typing import Any
 
+from starlette.authentication import SimpleUser
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
@@ -75,6 +76,8 @@ class CallerIdentityMiddleware:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "lifespan" or self.settings.mode is AuthMode.DEV:
+            if scope["type"] == "http":
+                _set_declared_user(scope)
             await self.app(scope, receive, send)
             return
         if scope["type"] != "http":  # /run_live is not supported
@@ -103,9 +106,13 @@ class CallerIdentityMiddleware:
             raise Rejected(404, "Not found")
 
         if self.settings.mode is AuthMode.TRUSTED_CALLER:
+            _set_declared_user(scope)
             return receive
 
         user_id = await self._verified_user(Headers(scope=scope))
+        # A2A messages carry no user_id. The A2A server reads this user instead
+        # and ADK runs the request as them.
+        scope["user"] = SimpleUser(user_id)
         if is_a2a:
             return receive
         if session and session["user"] != user_id:
@@ -145,6 +152,12 @@ class CallerIdentityMiddleware:
             raise Rejected(401, "Invalid token") from None
         except KeysUnavailable:
             raise Rejected(503, "Cannot verify tokens right now") from None
+
+
+def _set_declared_user(scope: Scope) -> None:
+    """Use X-Caller-User as the A2A user, in the modes that trust the caller."""
+    if user_id := Headers(scope=scope).get("x-caller-user"):
+        scope["user"] = SimpleUser(user_id)
 
 
 def _check_user(body: dict[str, Any], user_id: str) -> None:

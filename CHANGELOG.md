@@ -27,6 +27,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Other agents could not use any data tool over A2A. They now run as their verified identity with
+  the role bound to it, and the agent card says a token is required.
 - Sales totals were computed from at most 50 orders. Totals now come from `summarize_sales`, and a
   listing that hits its row limit says so.
 
