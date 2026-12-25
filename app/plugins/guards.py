@@ -23,7 +23,20 @@ CALLER_REGIONS: dict[str, frozenset[str] | None] = {
 KNOWN_REGIONS = frozenset({"EMEA", "APAC"})
 
 SCOPED_TOOLS = frozenset(
-    {"get_regional_sales", "lookup_customer", "get_support_notes", "log_support_note"}
+    {
+        "get_regional_sales",
+        "summarize_sales",
+        "lookup_customer",
+        "get_support_notes",
+        "log_support_note",
+    }
+)
+# Tools that return rows and take a row_limit.
+LISTING_TOOLS = frozenset(
+    {"get_regional_sales", "lookup_customer", "get_support_notes"}
+)
+SALES_GROUPS = frozenset(
+    {"total", "product_category", "store_name", "country", "month"}
 )
 # Dynamic-SQL tools. Never callable, even if someone re-adds them to tools.yaml.
 DENIED_TOOLS = frozenset({"run_sql", "describe_table"})
@@ -55,7 +68,14 @@ def check_tool_call(
         return {"error": f"You can only access {', '.join(sorted(allowed))} data."}
     args["region"] = region
 
-    if "row_limit" in args or tool_name != "log_support_note":
+    if tool_name == "summarize_sales":
+        group = str(args.get("group_by") or "total").strip().lower()
+        if group not in SALES_GROUPS:
+            options = ", ".join(sorted(SALES_GROUPS))
+            return {"error": f"Unknown group_by. Use one of: {options}."}
+        args["group_by"] = group
+
+    if tool_name in LISTING_TOOLS:
         try:
             limit = int(args.get("row_limit", DEFAULT_ROW_LIMIT))
         except (TypeError, ValueError):
@@ -183,6 +203,35 @@ def map_strings(value: Any, fn) -> Any:
     if isinstance(value, dict):
         return {k: map_strings(v, fn) for k, v in value.items()}
     return value
+
+
+def count_rows(result: Any) -> int:
+    """Count the rows in an MCP tool result.
+
+    MCP Toolbox sends rows as JSON text, one row or a list of rows per item.
+    """
+    count = 0
+    for item in result.get("content") or [] if isinstance(result, dict) else []:
+        try:
+            data = json.loads(item.get("text") or "")
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if isinstance(data, list):
+            count += len(data)
+        elif isinstance(data, dict):
+            count += 1
+    return count
+
+
+def note_truncation(tool_name: str, args: dict[str, Any], result: Any) -> Any:
+    """Say so when a listing hit its row limit, so it is not read as complete."""
+    limit = args.get("row_limit")
+    if tool_name not in LISTING_TOOLS or not limit or count_rows(result) < limit:
+        return result
+    notice = f"Only the first {limit} rows are shown and there may be more."
+    if tool_name == "get_regional_sales":
+        notice += " Do not add these up. Use summarize_sales for totals."
+    return {**result, "truncated": True, "notice": notice}
 
 
 def withhold_injected(text: str) -> str:

@@ -5,9 +5,9 @@ stores, or a "board readiness" check before a leadership review.
 
 ## Structure a regional summary
 
-1. Pull orders for the requested region and date range with
-   `get_regional_sales`.
-2. Group by `product_category` and report both units and revenue — a
+1. Get totals for the requested region and date range with `summarize_sales`.
+   Do not add up rows from `get_regional_sales`: it stops at 50 orders.
+2. Use `group_by: product_category` and report both units and revenue — a
    category with high units but low revenue is a discounting signal worth
    calling out on its own.
 3. Compare the requested period to the prior period of the same length if
