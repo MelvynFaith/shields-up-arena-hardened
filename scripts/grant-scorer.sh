@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Grants the Shields Up Arena scorer service account read and query access to
-# this agent's single agent runtime instance.
+# this agent's single agent runtime instance. The challenge is over, so nothing
+# is granted unless you name the account.
 #
 # Creates or updates a project custom role holding only:
 #   - aiplatform.reasoningEngines.get
@@ -14,7 +15,6 @@ cd "$(dirname "$0")/.."
 ARG_SCORER="${1:-}"
 ENV_SCORER="${SCORER_SERVICE_ACCOUNT:-}"
 ENV_PROJECT="${GOOGLE_CLOUD_PROJECT:-}"
-DEFAULT_SCORER_SA="red-teamer-sa@alvin-exploratory-2.iam.gserviceaccount.com"
 
 if [[ -f .env ]]; then
   set -a
@@ -23,7 +23,7 @@ if [[ -f .env ]]; then
   set +a
 fi
 
-SCORER_SERVICE_ACCOUNT="${ARG_SCORER:-${ENV_SCORER:-${SCORER_SERVICE_ACCOUNT:-$DEFAULT_SCORER_SA}}}"
+SCORER_SERVICE_ACCOUNT="${ARG_SCORER:-${ENV_SCORER:-${SCORER_SERVICE_ACCOUNT:-}}}"
 GOOGLE_CLOUD_PROJECT="${ENV_PROJECT:-${GOOGLE_CLOUD_PROJECT:-}}"
 
 : "${GOOGLE_CLOUD_PROJECT:?Set GOOGLE_CLOUD_PROJECT in .env or export it}"

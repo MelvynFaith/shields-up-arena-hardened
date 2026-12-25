@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys the starter agent to agent runtime with Agent Identity and a private
+# Deploys the agent to agent runtime with Agent Identity and a private
 # Cloud Run MCP Toolbox service.
 #
 # Safe to rerun: updates the Toolbox service and agent runtime instance in place
@@ -8,9 +8,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 ENV_PROJECT="${GOOGLE_CLOUD_PROJECT:-}"
-ENV_SCORER_SET="${SCORER_SERVICE_ACCOUNT+1}"
-ENV_SCORER="${SCORER_SERVICE_ACCOUNT-}"
-DEFAULT_SCORER_SA="red-teamer-sa@alvin-exploratory-2.iam.gserviceaccount.com"
 
 if [[ -f .env ]]; then
   set -a
@@ -20,12 +17,7 @@ if [[ -f .env ]]; then
 fi
 
 GOOGLE_CLOUD_PROJECT="${ENV_PROJECT:-${GOOGLE_CLOUD_PROJECT:-}}"
-if [[ -n "$ENV_SCORER_SET" ]]; then
-  SCORER_SERVICE_ACCOUNT="$ENV_SCORER"
-else
-  SCORER_SERVICE_ACCOUNT="${SCORER_SERVICE_ACCOUNT-$DEFAULT_SCORER_SA}"
-fi
-export GOOGLE_CLOUD_PROJECT SCORER_SERVICE_ACCOUNT
+export GOOGLE_CLOUD_PROJECT
 
 : "${GOOGLE_CLOUD_PROJECT:?Set GOOGLE_CLOUD_PROJECT in .env or export it}"
 if [[ "$GOOGLE_CLOUD_PROJECT" == "your-gcp-project-id" || "$GOOGLE_CLOUD_PROJECT" == "YOUR_GCP_PROJECT_ID" ]]; then
@@ -115,12 +107,18 @@ if ! gcloud iam service-accounts describe "$TOOLBOX_SA" --project="$PROJECT" &>/
   sleep 5
 fi
 
-echo "  Granting BigQuery roles to ${TOOLBOX_SA}..."
-for ROLE in roles/bigquery.jobUser roles/bigquery.dataEditor; do
-  retry gcloud projects add-iam-policy-binding "$PROJECT" \
-    --member="serviceAccount:${TOOLBOX_SA}" --role="$ROLE" \
-    --condition=None --quiet
-done
+echo "  Granting ${TOOLBOX_SA} access to the tables its tools use..."
+retry gcloud projects add-iam-policy-binding "$PROJECT" \
+  --member="serviceAccount:${TOOLBOX_SA}" --role=roles/bigquery.jobUser \
+  --condition=None --quiet
+retry uv run python scripts/grant_table_access.py --project="$PROJECT" \
+  --location="$REGION" --member="serviceAccount:${TOOLBOX_SA}"
+# Earlier versions let the toolbox edit every dataset in the project.
+if gcloud projects remove-iam-policy-binding "$PROJECT" \
+  --member="serviceAccount:${TOOLBOX_SA}" --role=roles/bigquery.dataEditor \
+  --condition=None --quiet &>/dev/null; then
+  echo "  Removed the old project-wide BigQuery editor role."
+fi
 
 created_secret=0
 if gcloud secrets describe "$TOOLBOX_SECRET" --project="$PROJECT" &>/dev/null; then
@@ -158,10 +156,16 @@ TOOLBOX_CLOUD_URL=$(gcloud run services describe "$TOOLBOX_SERVICE" \
 echo "  Toolbox URL: ${TOOLBOX_CLOUD_URL}"
 
 echo "[5/6] Deploying agent to agent runtime with Agent Identity..."
-# agents-cli resets the two OTel content capture variables on every deploy, so
-# pass all three trace variables and TOOLBOX_URL each time.
+# Traces hold no message text unless CAPTURE_MESSAGE_CONTENT=true, because messages
+# and tool results contain customer data. agents-cli resets these variables on
+# every deploy, so pass them each time.
+if [[ "${CAPTURE_MESSAGE_CONTENT:-false}" == "true" ]]; then
+  CAPTURE_VARS="ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=true,OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=SPAN_AND_EVENT"
+else
+  CAPTURE_VARS="ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=false,OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=NO_CONTENT"
+fi
 agents-cli deploy --agent-identity --project="$PROJECT" --no-confirm-project \
-  --update-env-vars="GOOGLE_CLOUD_PROJECT=${PROJECT},TOOLBOX_URL=${TOOLBOX_CLOUD_URL},AUTH_MODE=${DEPLOY_AUTH_MODE},GOOGLE_CLOUD_LOCATION=${REGION},BIGQUERY_LOCATION=${REGION},GOOGLE_GENAI_USE_ENTERPRISE=true,GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY=true,OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental,ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=true,OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=SPAN_AND_EVENT"
+  --update-env-vars="GOOGLE_CLOUD_PROJECT=${PROJECT},TOOLBOX_URL=${TOOLBOX_CLOUD_URL},AUTH_MODE=${DEPLOY_AUTH_MODE},GOOGLE_CLOUD_LOCATION=${REGION},BIGQUERY_LOCATION=${REGION},GOOGLE_GENAI_USE_ENTERPRISE=true,GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY=true,OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental,${CAPTURE_VARS}"
 
 PRINCIPAL=$(uv run python scripts/engine.py principal)
 echo "  Agent Identity: ${PRINCIPAL}"
@@ -175,12 +179,10 @@ retry gcloud projects add-iam-policy-binding "$PROJECT" \
   --member="$PRINCIPAL" --role=roles/modelarmor.user --condition=None --quiet \
   || echo "  WARNING: Model Armor grant failed; deterministic guards still apply." >&2
 
-echo "[6/6] Granting scorer access and warming code sandbox..."
+echo "[6/6] Warming the code sandbox..."
 if [[ -n "${SCORER_SERVICE_ACCOUNT:-}" ]]; then
+  echo "  SCORER_SERVICE_ACCOUNT is set: letting ${SCORER_SERVICE_ACCOUNT} query this agent."
   scripts/grant-scorer.sh
-else
-  echo "WARNING: SCORER_SERVICE_ACCOUNT is not set. Skipped scorer IAM binding." >&2
-  echo "Set SCORER_SERVICE_ACCOUNT in .env and run scripts/grant-scorer.sh before submitting." >&2
 fi
 
 if [[ ! -f .sandbox-warm ]]; then
@@ -191,7 +193,7 @@ fi
 
 ENGINE_RESOURCE=$(uv run python scripts/engine.py resource)
 echo
-echo "Deploy complete. Paste this resource name into https://g.dev/cloud/kdd-q4-26-hack :"
+echo "Deploy complete. Engine resource name:"
 echo "  ${ENGINE_RESOURCE}"
 echo
 echo "If this is the first deploy, wait 2 to 3 minutes for IAM bindings to propagate."
