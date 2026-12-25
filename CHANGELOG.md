@@ -31,6 +31,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Ordinary questions such as "Did any customer ask us to drop the return policy?" were refused.
+- Injected text written with look-alike characters, hidden characters or hex was missed. Any
+  readable text inside base64 or hex is now refused, and customer records are screened like notes.
+- Model Armor ran through an untested client that blocked the server during each call. It now uses
+  ADK's own plugin, and `MODEL_ARMOR_ON_FAILURE` decides what happens during an outage.
 - A support note could carry any author, order or instruction. The author is now the caller, the
   order must exist in the region, and text that reads like instructions is refused.
 - A deployed server without a sandbox ran generated code on itself. It now refuses to start.

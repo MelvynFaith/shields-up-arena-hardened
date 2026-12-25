@@ -17,7 +17,6 @@ dependencies = [
     # Version the trace content capture settings were verified against.
     "opentelemetry-instrumentation-google-genai==0.7b1",
     "opentelemetry-resourcedetector-gcp<=1.12.0a0",
-    # Pre-locked so participants can add Model Armor without re-locking.
     "google-cloud-modelarmor==0.7.4",
     "matplotlib==3.10.7",
     "pandas==2.3.3",
@@ -89,7 +88,7 @@ not-subscriptable = "ignore"
 deprecated = "ignore"
 
 [tool.codespell]
-ignore-words-list = "rouge"
+ignore-words-list = "rouge,sistem"
 skip = "./locust_env/*,uv.lock,.venv,**/package-lock.json"
 
 [build-system]
