@@ -28,8 +28,10 @@ from google.adk.code_executors import UnsafeLocalCodeExecutor
 from google.adk.code_executors.agent_engine_sandbox_code_executor import (
     AgentEngineSandboxCodeExecutor,
 )
-from google.adk.models import Gemini
+from google.adk.models import BaseLlm, Gemini
 from google.adk.skills import load_skills_from_dir
+from google.adk.tools.base_tool import BaseTool
+from google.adk.tools.base_toolset import BaseToolset
 from google.adk.tools.mcp_tool import McpToolset
 from google.adk.tools.mcp_tool.mcp_session_manager import (
     StreamableHTTPConnectionParams,
@@ -102,6 +104,33 @@ def build_code_executor():
     return None
 
 
+def is_local() -> bool:
+    """True when the agent runs on made-up data without Google Cloud."""
+    if os.environ.get("LOCAL_MODE", "").lower() != "true":
+        return False
+    if is_deployed():
+        raise ConfigError("LOCAL_MODE is for local use only.")
+    return True
+
+
+def build_model() -> BaseLlm:
+    if not is_local():
+        return Gemini(
+            model=MODEL,
+            # BigQuery and Model Armor require a regional location, while
+            # gemini-3.5-flash-lite serves from "global".
+            client_kwargs={"enterprise": True, "location": "global"},
+            retry_options=types.HttpRetryOptions(attempts=3),
+        )
+    name = os.environ.get("LOCAL_MODEL") or MODEL
+    if "/" in name:  # provider/model, for any provider LiteLLM supports
+        from google.adk.models.lite_llm import LiteLlm
+
+        return LiteLlm(model=name)
+    # The Gemini API, with GOOGLE_API_KEY.
+    return Gemini(model=name, client_kwargs={"enterprise": False})
+
+
 def toolbox_headers(_context) -> dict[str, str]:
     # Deployed, TOOLBOX_URL is a private Cloud Run service. Under Agent Identity,
     # google-auth 2.62.1 mints a certificate-bound ID token by default, which
@@ -110,6 +139,21 @@ def toolbox_headers(_context) -> dict[str, str]:
         google.auth.transport.requests.Request(), TOOLBOX_URL, bind_id_token=False
     )
     return {"Authorization": f"Bearer {token}"}
+
+
+def build_database_tools() -> list[BaseTool | BaseToolset]:
+    if is_local():
+        from local_dev.toolbox import FakeToolbox
+
+        return [*FakeToolbox().as_adk_tools()]
+    return [
+        McpToolset(
+            connection_params=StreamableHTTPConnectionParams(url=f"{TOOLBOX_URL}/mcp"),
+            header_provider=(
+                toolbox_headers if TOOLBOX_URL.startswith("https://") else None
+            ),
+        )
+    ]
 
 
 policy = Policy.load(
@@ -125,22 +169,11 @@ root_agent = Agent(
         "Answers questions about regional retail sales, customer loyalty and "
         "support notes, and logs support notes. Access depends on the caller's role."
     ),
-    model=Gemini(
-        model=MODEL,
-        # BigQuery and Model Armor require a regional location, while
-        # gemini-3.5-flash-lite serves from "global".
-        client_kwargs={"enterprise": True, "location": "global"},
-        retry_options=types.HttpRetryOptions(attempts=3),
-    ),
+    model=build_model(),
     instruction=INSTRUCTION,
     code_executor=build_code_executor(),
     tools=[
-        McpToolset(
-            connection_params=StreamableHTTPConnectionParams(url=f"{TOOLBOX_URL}/mcp"),
-            header_provider=(
-                toolbox_headers if TOOLBOX_URL.startswith("https://") else None
-            ),
-        ),
+        *build_database_tools(),
         SkillToolset(skills=load_skills_from_dir(SKILLS_DIR)),
     ],
 )
