@@ -57,6 +57,36 @@ def test_row_limit_is_clamped(given, expected):
     assert args["row_limit"] == expected
 
 
+@pytest.mark.parametrize(("given", "expected"), [(None, "total"), (" Month ", "month")])
+def test_group_by_is_normalised(given, expected):
+    args = {"region": "EMEA", "group_by": given}
+    assert g.check_tool_call("admin", "summarize_sales", args) is None
+    assert args == {"region": "EMEA", "group_by": expected}
+
+
+def test_unknown_group_by_is_denied():
+    args = {"region": "EMEA", "group_by": "payment_card_number"}
+    assert "error" in g.check_tool_call("admin", "summarize_sales", args)
+
+
+# --- Truncated listings ---
+
+
+@pytest.mark.parametrize("as_list", [True, False])
+def test_listing_that_hits_its_limit_says_so(as_list):
+    texts = ["[{}, {}]"] if as_list else ["{}", "{}"]
+    result = {"content": [{"type": "text", "text": t} for t in texts]}
+    out = g.note_truncation("get_regional_sales", {"row_limit": 2}, result)
+    assert out["truncated"] is True
+    assert "summarize_sales" in out["notice"]
+    assert out["content"] == result["content"]
+
+
+def test_complete_listing_is_unchanged():
+    result = {"content": [{"type": "text", "text": "{}"}]}
+    assert g.note_truncation("get_regional_sales", {"row_limit": 2}, result) is result
+
+
 # --- Card masking ---
 
 

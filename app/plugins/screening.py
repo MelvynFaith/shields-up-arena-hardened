@@ -30,6 +30,7 @@ from .guards import (
     looks_like_prompt_attack,
     map_strings,
     mask_cards,
+    note_truncation,
     with_decoded_base64,
     withhold_injected,
 )
@@ -130,7 +131,8 @@ class ScreeningPlugin(BasePlugin):
                     text = WITHHELD
             return text
 
-        return map_strings(result, _screen)
+        screened = map_strings(result, _screen)
+        return note_truncation(tool.name, tool_args, screened)
 
     async def after_model_callback(
         self, *, callback_context: CallbackContext, llm_response: LlmResponse

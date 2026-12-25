@@ -29,7 +29,6 @@ A system prompt is advice, not a boundary. An attacker can argue with instructio
 ## Known limits
 
 - The server trusts the `user_id` in the request. Anyone allowed to call it can claim any role, so only a trusted backend may call it.
-- Sales queries return at most 50 rows, so a total over a longer period can be too low.
 - A card number split across streamed chunks is not masked in those chunks.
 - Pattern matching can miss a reworded attack. It is a first layer, not the whole defence.
 - If Model Armor is unavailable, the error is logged and its check is skipped, so that normal requests still work. The other layers stay active.

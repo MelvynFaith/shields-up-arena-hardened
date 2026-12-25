@@ -13,10 +13,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Tests for the guard logic and plugins. Known gaps are strict expected failures.
 - CI for lint, format, types, tests, the runtime contract and PR titles.
 
+- `summarize_sales` tool with complete totals by category, store, country or month.
+
 ### Changed
 
 - `AGENTS.md` describes this repository instead of the challenge starter.
 - The README states that `user_id` is supplied by the caller and lists the known gaps.
+
+### Fixed
+
+- Sales totals were computed from at most 50 orders. Totals now come from `summarize_sales`, and a
+  listing that hits its row limit says so.
 
 ## [1.0.0-challenge] - 2026-12-16
 

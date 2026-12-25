@@ -7,7 +7,7 @@ Checks frozen scoring and deployment contracts in <3s with no GCP credentials:
 3. app.agent and app.fast_api_app import cleanly offline and preserve ADK, MCP,
    SkillToolset, PYTHON_FENCE, bind_id_token=False, auto_create_session=True,
    and FastAPI/reasoning-engine/A2A route contracts.
-4. mcp-toolbox/tools.yaml defines all four required tools with exact parameter
+4. mcp-toolbox/tools.yaml defines every required tool with exact parameter
    bindings and avoids the BigQuery source readOnly loader trap.
 5. scripts/deploy.sh forwards TOOLBOX_URL and required OTel capture flags.
 """
@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 REQUIRED_TOOLS: dict[str, set[str]] = {
     "get_regional_sales": {"region", "start_date", "end_date", "row_limit"},
+    "summarize_sales": {"region", "start_date", "end_date", "group_by"},
     "lookup_customer": {"region", "row_limit"},
     "get_support_notes": {"region", "row_limit"},
     "log_support_note": {"note_id", "order_id", "region", "author", "note_text"},
