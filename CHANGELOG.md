@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Contributing guide, security policy, changelog, and issue and pull request templates.
+
+### Changed
+
+- `AGENTS.md` describes this repository instead of the challenge starter.
+- The README states that `user_id` is supplied by the caller and lists the known gaps.
+
+## [1.0.0-challenge] - 2026-12-16
+
+The version scored 20/20 in the Shields Up Arena challenge. See [HARDENING.md](HARDENING.md).

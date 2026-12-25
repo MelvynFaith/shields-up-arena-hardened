@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest new behaviour.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Each one must be checkable by a test or a demo.
+      placeholder: "- [ ] Given ..., when ..., then ..."
