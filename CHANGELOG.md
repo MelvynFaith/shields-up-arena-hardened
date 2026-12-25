@@ -30,6 +30,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Card numbers split across streamed chunks, or written with dots or double spaces, were shown in
+  full. Long reference numbers that are not cards are no longer masked.
 - The toolbox could edit every BigQuery dataset in the project. It can now read three tables and
   write one. Deploying removes the old role.
 - Other agents could not use any data tool over A2A. They now run as their verified identity with

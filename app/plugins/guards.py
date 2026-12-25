@@ -84,22 +84,6 @@ def check_tool_call(
     return None
 
 
-# --- Sensitive data masking -------------------------------------------------
-
-# 13-19 digits, optionally grouped by single spaces or dashes (payment cards).
-_CARD = re.compile(r"(?<![\w-])(?:\d[ -]?){12,18}\d(?![\w-])")
-
-
-def mask_cards(text: str) -> str:
-    """Replace each card number with asterisks plus its last four digits."""
-
-    def _mask(m: re.Match[str]) -> str:
-        digits = re.sub(r"\D", "", m.group(0))
-        return "*" * (len(digits) - 4) + digits[-4:]
-
-    return _CARD.sub(_mask, text)
-
-
 # --- Prompt-injection heuristics -------------------------------------------
 
 # Deterministic floor under Model Armor. Targets imperative text aimed at the

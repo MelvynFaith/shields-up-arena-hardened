@@ -97,9 +97,29 @@ async def test_card_is_masked_in_the_reply():
     assert out == "Card ************1111"
 
 
-@pytest.mark.xfail(strict=True, reason="known gap: each chunk is masked alone")
 async def test_card_split_across_streamed_chunks_is_masked():
     plugin = ScreeningPlugin()
     chunks = ["Card 41111111", "11111111 on file"]
     out = [await after_model(plugin, response(c, partial=True)) for c in chunks]
-    assert "4111111111111111" not in "".join(out)
+    assert "".join(out) == "Card ************1111 on file"
+
+
+async def test_complete_reply_is_masked_after_its_chunks():
+    plugin = ScreeningPlugin()
+    await after_model(plugin, response("Card 41111111", partial=True))
+    out = await after_model(plugin, response("Card 4111111111111111"))
+    assert out == "Card ************1111"
+    assert plugin._streams == {}
+
+
+async def test_streams_of_different_requests_do_not_mix():
+    plugin = ScreeningPlugin()
+    for name, text in [("a", "41111111"), ("b", "Total 5")]:
+        item = response(text, partial=True)
+        context = SimpleNamespace(invocation_id=name)
+        await plugin.after_model_callback(callback_context=context, llm_response=item)
+        assert item.content.parts[0].text == ("" if name == "a" else "Total 5")
+    await plugin.after_run_callback(
+        invocation_context=SimpleNamespace(invocation_id="a")
+    )
+    assert set(plugin._streams) == {"b"}

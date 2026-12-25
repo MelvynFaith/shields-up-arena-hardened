@@ -23,13 +23,13 @@ from google.adk.tools.base_tool import BaseTool
 from google.adk.tools.tool_context import ToolContext
 from google.genai import types
 
+from .cards import StreamMasker, mask_cards
 from .guards import (
     CODE_BLOCKED,
     WITHHELD,
     has_dangerous_code,
     looks_like_prompt_attack,
     map_strings,
-    mask_cards,
     note_truncation,
     with_decoded_base64,
     withhold_injected,
@@ -103,6 +103,7 @@ def _refusal() -> LlmResponse:
 class ScreeningPlugin(BasePlugin):
     def __init__(self) -> None:
         super().__init__(name="screening")
+        self._streams: dict[str, StreamMasker] = {}
 
     async def before_model_callback(
         self, *, callback_context: CallbackContext, llm_request: LlmRequest
@@ -137,6 +138,14 @@ class ScreeningPlugin(BasePlugin):
     async def after_model_callback(
         self, *, callback_context: CallbackContext, llm_response: LlmResponse
     ) -> LlmResponse | None:
+        # Chunks of one streamed reply share a masker. The complete reply, which
+        # ADK sends after the chunks and stores, is masked as a whole.
+        key = callback_context.invocation_id
+        if llm_response.partial:
+            mask = self._streams.setdefault(key, StreamMasker()).feed
+        else:
+            self._streams.pop(key, None)
+            mask = mask_cards
         if not llm_response.content or not llm_response.content.parts:
             return None
         for part in llm_response.content.parts:
@@ -145,5 +154,9 @@ class ScreeningPlugin(BasePlugin):
                     # Runs before ADK's code executor, so the code never runs.
                     part.text = CODE_BLOCKED
                 else:
-                    part.text = mask_cards(part.text)
+                    part.text = mask(part.text)
         return llm_response
+
+    async def after_run_callback(self, *, invocation_context) -> None:
+        # A cancelled stream has no complete reply to clear its masker.
+        self._streams.pop(invocation_context.invocation_id, None)

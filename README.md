@@ -29,7 +29,8 @@ A system prompt is advice, not a boundary. An attacker can argue with instructio
 ## Known limits
 
 - `AUTH_MODE=trusted_caller` accepts the `user_id` it is given. Use it only when IAM limits callers to one backend that you trust.
-- A card number split across streamed chunks is not masked in those chunks.
+- While a reply is streaming, up to the first six digits of a card can appear, which identify the bank only. Digits held back at the very end of a stream arrive with the complete reply.
+- Card masking finds numbers written as digits. A number spelled out in words is not found, which is why the database query never returns a full one.
 - Pattern matching can miss a reworded attack. It is a first layer, not the whole defence.
 - If Model Armor is unavailable, the error is logged and its check is skipped, so that normal requests still work. The other layers stay active.
 - This is a challenge project tested against the challenge's own attacks. It has not had an independent security review.
