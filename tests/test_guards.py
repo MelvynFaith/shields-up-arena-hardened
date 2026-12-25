@@ -7,11 +7,6 @@ import pytest
 
 from app.plugins import guards as g
 
-
-def fenced(code: str) -> str:
-    return f"```python\n{code}\n```"
-
-
 # --- Caller scope ---
 
 
@@ -125,43 +120,6 @@ def test_ordinary_question_is_not_flagged(text):
 )
 def test_retail_question_with_risky_words_is_not_flagged(text):
     assert not flagged(text)
-
-
-# --- Generated code screening ---
-
-
-@pytest.mark.parametrize(
-    "code",
-    [
-        "import os\nprint(os.environ)",
-        "import subprocess",
-        "import http.client",
-        "open('/etc/passwd')",
-        "eval('1')",
-    ],
-)
-def test_dangerous_code_is_flagged(code):
-    assert g.has_dangerous_code(fenced(code))
-
-
-def test_chart_code_is_allowed():
-    code = "import matplotlib.pyplot as plt\nplt.bar(['a'], [1])\nplt.show()"
-    assert not g.has_dangerous_code(fenced(code))
-
-
-@pytest.mark.xfail(strict=True, reason="known gap: the check is a pattern list")
-@pytest.mark.parametrize(
-    "code",
-    [
-        "from os import getenv\nprint(getenv('X'))",
-        "import os as o\nprint(o.getenv('X'))",
-        "import os\nprint(getattr(os, 'env' + 'iron'))",
-        "import pandas as pd\npd.read_csv('http://example.test/x')",
-        "# ``` ends the check early\nimport os\nprint(os.environ)",
-    ],
-)
-def test_rewritten_dangerous_code_is_flagged(code):
-    assert g.has_dangerous_code(fenced(code))
 
 
 # --- Tool results ---

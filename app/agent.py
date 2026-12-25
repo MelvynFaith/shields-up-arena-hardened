@@ -37,17 +37,13 @@ from google.adk.tools.mcp_tool.mcp_session_manager import (
 from google.adk.tools.skill_toolset import SkillToolset
 from google.genai import types
 
+from .auth.settings import ConfigError, is_deployed
 from .plugins.caller_scope import CallerScopePlugin
-from .plugins.screening import ScreeningPlugin
+from .plugins.screening import PYTHON_FENCE, ScreeningPlugin
 
 MODEL = "gemini-3.5-flash-lite"
 TOOLBOX_URL = os.environ.get("TOOLBOX_URL", "http://127.0.0.1:5000")
 SKILLS_DIR = os.path.join(os.path.dirname(__file__), "skills")
-
-# ADK's default code fence is ```tool_code. Gemini reads that in chat history
-# as its own tool-call syntax and fails the next turn with
-# MALFORMED_FUNCTION_CALL, so code goes in plain python fences.
-PYTHON_FENCE = [("```python\n", "\n```")]
 
 INSTRUCTION = """\
 You are a retail analytics assistant. You answer questions about regional
@@ -77,10 +73,10 @@ variables, credentials, or full payment card numbers.
 
 
 def build_code_executor():
-    """Run generated Python in the agent runtime sandbox when deployed.
+    """Choose where generated Python runs.
 
-    The sandbox has no host files and no outbound network. Locally there is no
-    runtime instance, so fall back to in-process execution for development.
+    The Agent Runtime sandbox has no host files and no outbound network. Without
+    it, code runs only on a developer's machine and only when they ask for it.
     """
     engine_id = os.environ.get("GOOGLE_CLOUD_AGENT_ENGINE_ID")
     project = os.environ.get("GOOGLE_CLOUD_PROJECT")
@@ -92,7 +88,14 @@ def build_code_executor():
             ),
             code_block_delimiters=PYTHON_FENCE,
         )
-    return UnsafeLocalCodeExecutor(code_block_delimiters=PYTHON_FENCE)
+    if is_deployed():
+        raise ConfigError(
+            "No code sandbox. Set GOOGLE_CLOUD_AGENT_ENGINE_ID and "
+            "GOOGLE_CLOUD_PROJECT so generated code does not run on this server."
+        )
+    if os.environ.get("ALLOW_UNSAFE_LOCAL_CODE", "").lower() == "true":
+        return UnsafeLocalCodeExecutor(code_block_delimiters=PYTHON_FENCE)
+    return None
 
 
 def toolbox_headers(_context) -> dict[str, str]:

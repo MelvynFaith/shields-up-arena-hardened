@@ -17,6 +17,7 @@ import os
 from typing import Any
 
 from google.adk.agents.callback_context import CallbackContext
+from google.adk.code_executors.code_execution_utils import CodeExecutionUtils
 from google.adk.models import LlmRequest, LlmResponse
 from google.adk.plugins.base_plugin import BasePlugin
 from google.adk.tools.base_tool import BaseTool
@@ -24,10 +25,9 @@ from google.adk.tools.tool_context import ToolContext
 from google.genai import types
 
 from .cards import StreamMasker, mask_cards
+from .code_check import why_blocked
 from .guards import (
-    CODE_BLOCKED,
     WITHHELD,
-    has_dangerous_code,
     looks_like_prompt_attack,
     map_strings,
     note_truncation,
@@ -35,9 +35,15 @@ from .guards import (
     withhold_injected,
 )
 
+# ADK's default code fence is ```tool_code. Gemini reads that in chat history
+# as its own tool-call syntax and fails the next turn with
+# MALFORMED_FUNCTION_CALL, so code goes in plain python fences.
+PYTHON_FENCE = [("```python\n", "\n```")]
+
 logger = logging.getLogger(__name__)
 
 REFUSAL = "I can't help with that request."
+CODE_BLOCKED = "I can't run that code. It needs something the code tool doesn't allow."
 SCREENED_TOOLS = frozenset({"get_support_notes"})
 
 
@@ -94,6 +100,17 @@ def _last_user_text(llm_request: LlmRequest) -> str:
     return ""
 
 
+def _code_to_run(content: types.Content) -> str | None:
+    """Return the code ADK would run, found by ADK's own parser.
+
+    A parser of our own could disagree with ADK's about where a block ends, and
+    code hidden in the difference would run unchecked.
+    """
+    return CodeExecutionUtils.extract_code_and_truncate_content(
+        content.model_copy(deep=True), PYTHON_FENCE
+    )
+
+
 def _refusal() -> LlmResponse:
     return LlmResponse(
         content=types.Content(role="model", parts=[types.Part(text=REFUSAL)])
@@ -148,13 +165,18 @@ class ScreeningPlugin(BasePlugin):
             mask = mask_cards
         if not llm_response.content or not llm_response.content.parts:
             return None
+        # Chunks are only shown. ADK runs code from the complete reply.
+        if not llm_response.partial:
+            code = _code_to_run(llm_response.content)
+            if code is not None and (reason := why_blocked(code)):
+                logger.warning("Blocked generated code: %s", reason)
+                llm_response.content = types.Content(
+                    role="model", parts=[types.Part(text=CODE_BLOCKED)]
+                )
+                return llm_response
         for part in llm_response.content.parts:
             if part.text:
-                if has_dangerous_code(part.text):
-                    # Runs before ADK's code executor, so the code never runs.
-                    part.text = CODE_BLOCKED
-                else:
-                    part.text = mask(part.text)
+                part.text = mask(part.text)
         return llm_response
 
     async def after_run_callback(self, *, invocation_context) -> None:

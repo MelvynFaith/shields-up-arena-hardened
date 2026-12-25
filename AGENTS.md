@@ -21,6 +21,7 @@ Read `CONTRIBUTING.md` for branch, commit and PR rules.
 - `app/auth/`: verifies the caller, binds `user_id` to them and maps users to roles.
 - `app/plugins/guards.py`: guard logic with no ADK imports, so it can be tested offline.
 - `app/plugins/cards.py`: card masking, for whole and streamed text.
+- `app/plugins/code_check.py`: checks generated Python before it runs.
 - `app/plugins/caller_scope.py`, `app/plugins/screening.py`: ADK plugins that call the guard logic.
 - `app/skills/`: formatting playbooks. They are guidance, never facts.
 - `mcp-toolbox/tools.yaml`: the only database queries the agent can run.
