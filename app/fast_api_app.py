@@ -60,6 +60,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         runner=runner,
         task_store=InMemoryTaskStore(),
         rpc_path=f"/a2a/{adk_app.name}",
+        require_token=auth.mode is AuthMode.OIDC,
     )
     yield
 

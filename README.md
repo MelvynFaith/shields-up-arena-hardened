@@ -52,6 +52,8 @@ Setup and deployment follow the original challenge guide, kept in [`STARTER.md`]
 
 `ROLE_BINDINGS` maps a user to `admin` (all regions) or `analyst_emea` (EMEA only). A caller without a role cannot use any data tool. See [`.env.example`](.env.example).
 
+Other agents connect over [A2A](https://a2a-protocol.org/) at `/a2a/app`, with the card at `/a2a/app/.well-known/agent-card.json`. They authenticate the same way: bind the agent's own identity, such as its service account email, to a role. In `trusted_caller` and `dev`, `X-Caller-User` names the user.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions, [SECURITY.md](SECURITY.md) to report a vulnerability and [CHANGELOG.md](CHANGELOG.md) for changes.

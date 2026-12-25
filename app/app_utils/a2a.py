@@ -31,7 +31,16 @@ from a2a.server.routes import (
     create_jsonrpc_routes,
 )
 from a2a.server.tasks import TaskStore
-from a2a.types import AgentCapabilities, AgentCard, AgentExtension, AgentInterface
+from a2a.types import (
+    AgentCapabilities,
+    AgentCard,
+    AgentExtension,
+    AgentInterface,
+    HTTPAuthSecurityScheme,
+    SecurityRequirement,
+    SecurityScheme,
+    StringList,
+)
 from a2a.utils.constants import AGENT_CARD_WELL_KNOWN_PATH
 from google.adk.a2a.executor.a2a_agent_executor import A2aAgentExecutor
 from google.adk.a2a.utils.agent_card_builder import AgentCardBuilder
@@ -74,6 +83,22 @@ def _default_capabilities() -> AgentCapabilities:
     )
 
 
+def _require_bearer_token(card: AgentCard) -> None:
+    """Tell clients that every call needs an ID token."""
+    card.security_schemes["oidc"].CopyFrom(
+        SecurityScheme(
+            http_auth_security_scheme=HTTPAuthSecurityScheme(
+                scheme="Bearer",
+                bearer_format="JWT",
+                description="OIDC ID token whose verified user has a role.",
+            )
+        )
+    )
+    card.security_requirements.append(
+        SecurityRequirement(schemes={"oidc": StringList()})
+    )
+
+
 def _resolve_app_url(app_url: str | None) -> str:
     """Resolve the public base URL advertised inside the agent card."""
     if app_url:
@@ -104,6 +129,7 @@ async def attach_a2a_routes(
     capabilities: AgentCapabilities | None = None,
     agent_version: str | None = None,
     app_url: str | None = None,
+    require_token: bool = False,
 ) -> None:
     """Register A2A routes (JSON-RPC + agent-card endpoints) under ``rpc_path``."""
     resolved_app_url = _resolve_app_url(app_url)
@@ -118,6 +144,8 @@ async def attach_a2a_routes(
     ).build()
 
     agent_card = _add_v0_3_compat_interface(agent_card)
+    if require_token:
+        _require_bearer_token(agent_card)
 
     request_handler = DefaultRequestHandler(
         agent_executor=A2aAgentExecutor(runner=runner, force_new_version=True),
