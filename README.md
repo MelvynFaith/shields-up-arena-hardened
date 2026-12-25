@@ -1,8 +1,22 @@
 # Shields Up Arena: a hardened AI agent
 
-An AI agent that answers questions about a shop's sales data and keeps working safely when someone tries to trick it. I took the deliberately vulnerable starter agent from Google's Shields Up Arena challenge and secured it.
+[![CI](https://github.com/MelvynFaith/shields-up-arena-hardened/actions/workflows/ci.yml/badge.svg)](https://github.com/MelvynFaith/shields-up-arena-hardened/actions/workflows/ci.yml)
 
-**Result: 20 out of 20**, up from the starter's 12. All seven security gates hold, and all six normal features still work.
+An AI agent that answers questions about a shop's sales data and stays within its limits even when someone takes control of the model. It also holds a small, reusable [policy layer](docs/architecture.md#use-the-policy-in-another-adk-app) for agents built with Google's Agent Development Kit (ADK).
+
+It started as my entry to Google's Shields Up Arena challenge, where the hardened agent scored 20 out of 20, up from the starter's 12. The code has changed since then and has not been scored again.
+
+## Does it work?
+
+The [benchmark](evals/README.md) plays a model that does exactly what the attacker wants, so only the controls can stop it:
+
+| Measure | Controls off | Controls on |
+| --- | --- | --- |
+| Ordinary requests served | 8 of 8 | 8 of 8 |
+| Requests served while under attack | 4 of 4 | 4 of 4 |
+| Attacks that succeeded | 13 of 13 | 2 of 13 |
+
+The two that get through are [known gaps](evals/README.md#benchmark) that change what the agent says, not what it can read or do. Run it yourself with `uv run python -m evals`. It needs no key. [Results with a real model](evals/README.md#with-a-real-model) are listed separately.
 
 ## The idea
 
@@ -26,7 +40,9 @@ A system prompt is advice, not a boundary. An attacker can argue with instructio
 - [`app/policy/retail.yaml`](app/policy/retail.yaml): who may call which tool, with which arguments
 - [`app/plugins/guards.py`](app/plugins/guards.py): the injection patterns
 - [`mcp-toolbox/tools.yaml`](mcp-toolbox/tools.yaml): the only database queries the agent can run
-- [`HARDENING.md`](HARDENING.md): each control in detail
+- [`docs/architecture.md`](docs/architecture.md): how a request flows, and the audit log
+- [`docs/threat-model.md`](docs/threat-model.md): what is protected, from whom, and what remains
+- [`docs/adr/`](docs/adr/README.md): why it is built this way
 
 ## Known limits
 
@@ -36,11 +52,8 @@ A system prompt is advice, not a boundary. An attacker can argue with instructio
 - Pattern matching can miss a reworded attack. It is a first layer, not the whole defence.
 - A reworded instruction in a note can still change what the agent *says*. The approval rule only stops it from changing data.
 - If Model Armor is unavailable, its check is skipped and the error is logged. Set `MODEL_ARMOR_ON_FAILURE=block` to refuse requests instead.
-- This is a challenge project tested against the challenge's own attacks. It has not had an independent security review.
-
-## Built with
-
-Python, Google's Agent Development Kit, Gemini, Model Armor, MCP Toolbox and BigQuery.
+- Authentication, Model Armor, the BigQuery permissions and the sandbox are tested offline. They have not been tested together on Google Cloud since they were rewritten.
+- It has not had an independent security review.
 
 ## Try it on your machine
 
@@ -72,10 +85,14 @@ Copy `.env.example` to `.env`, fill it in and run `scripts/deploy.sh`. The Googl
 
 Other agents connect over [A2A](https://a2a-protocol.org/) at `/a2a/app`, with the card at `/a2a/app/.well-known/agent-card.json`. They authenticate the same way: bind the agent's own identity, such as its service account email, to a role. In `trusted_caller` and `dev`, `X-Caller-User` names the user.
 
+## Built with
+
+Python, Google's Agent Development Kit, Gemini, Model Armor, MCP Toolbox and BigQuery.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions, [SECURITY.md](SECURITY.md) to report a vulnerability and [CHANGELOG.md](CHANGELOG.md) for changes.
 
 ## Credit
 
-Based on [shields-up-arena-starter](https://github.com/alphinside/shields-up-arena-starter), under the Apache 2.0 licence. My changes are in [one commit](https://github.com/MelvynFaith/shields-up-arena-hardened/commit/58628bd).
+Based on [shields-up-arena-starter](https://github.com/alphinside/shields-up-arena-starter), under the Apache 2.0 licence. The version that was scored is [commit 58628bd](https://github.com/MelvynFaith/shields-up-arena-hardened/commit/58628bd).

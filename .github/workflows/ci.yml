@@ -28,7 +28,7 @@ jobs:
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync ruff format --check .
       - run: uv run --no-sync ty check
-      - run: uv run --no-sync codespell app evals local_dev scripts tests README.md CONTRIBUTING.md
+      - run: uv run --no-sync codespell app evals local_dev docs scripts tests README.md CONTRIBUTING.md
       - run: shellcheck --severity=warning scripts/*.sh
 
   test:
