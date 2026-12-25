@@ -24,6 +24,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Audit log: one JSON line for every tool decision, refusal, withheld result, masked card and
   blocked code, without message text, arguments or user ids.
 - Architecture guide, threat model and decision records in `docs/`.
+- Weekly dependency audit, CodeQL analysis and Dependabot updates.
 
 ### Changed
 
@@ -39,6 +40,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `scripts/run_toolbox.sh` ran the downloaded toolbox without checking it. It now verifies a
+  checksum, and answers requests for localhost only.
+- `scripts/run_toolbox.sh` failed when `.env` did not set `BIGQUERY_LOCATION`.
 - Dependencies with known vulnerabilities, including PyJWT, which verifies caller tokens. Before
   2.15 anyone could make a request fail with a deeply nested token.
 - Deeply nested JSON in a request, a note or a tool result caused an internal error.
