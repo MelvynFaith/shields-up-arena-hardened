@@ -22,6 +22,7 @@ from fastapi import FastAPI
 from google.adk.cli.fast_api import get_fast_api_app
 from google.adk.runners import Runner
 
+from app import audit
 from app.app_utils import services
 from app.app_utils.a2a import attach_a2a_routes
 from app.app_utils.reasoning_engine_adapter import attach_reasoning_engine_routes
@@ -31,6 +32,7 @@ from app.auth.settings import AuthMode, AuthSettings
 load_dotenv()
 auth = AuthSettings.from_env()
 auth.validate_for_serving()
+audit.send_to_stdout()
 allow_origins = (
     os.getenv("ALLOW_ORIGINS", "").split(",") if os.getenv("ALLOW_ORIGINS") else None
 )
