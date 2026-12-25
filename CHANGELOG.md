@@ -40,6 +40,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The container ran as root and included the test tools.
 - `scripts/run_toolbox.sh` ran the downloaded toolbox without checking it. It now verifies a
   checksum, and answers requests for localhost only.
 - `scripts/run_toolbox.sh` failed when `.env` did not set `BIGQUERY_LOCATION`.
