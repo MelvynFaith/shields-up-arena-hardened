@@ -64,7 +64,11 @@ fix(guards): mask cards across streamed chunks
 | --- | --- |
 | Lint | `uv run ruff check .` |
 | Types | `uv run ty check` |
+| Tests | `uv run pytest` |
 | Runtime contract | `uv run python scripts/check_contract.py` |
+
+A known gap is written as a strict `xfail` test, so fixing it fails the suite until the marker is
+removed.
 
 ## Releases
 
