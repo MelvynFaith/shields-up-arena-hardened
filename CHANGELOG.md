@@ -24,9 +24,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   callers cannot set session state or events.
 - `AGENTS.md` describes this repository instead of the challenge starter.
 - The README states that `user_id` is supplied by the caller and lists the known gaps.
+- **Breaking:** the scorer gets no access unless `SCORER_SERVICE_ACCOUNT` is set. If you deployed
+  before, remove its binding from your engine.
+- Traces no longer record message text unless `CAPTURE_MESSAGE_CONTENT=true`.
 
 ### Fixed
 
+- The toolbox could edit every BigQuery dataset in the project. It can now read three tables and
+  write one. Deploying removes the old role.
 - Other agents could not use any data tool over A2A. They now run as their verified identity with
   the role bound to it, and the agent card says a token is required.
 - Sales totals were computed from at most 50 orders. Totals now come from `summarize_sales`, and a

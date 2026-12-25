@@ -292,8 +292,8 @@ def _check_deploy_script(errors: list[str]) -> None:
     for token in (
         "TOOLBOX_URL=",
         "AUTH_MODE=",
-        "ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=true",
-        "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=SPAN_AND_EVENT",
+        "ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=",
+        "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=",
     ):
         if token not in text:
             errors.append(
