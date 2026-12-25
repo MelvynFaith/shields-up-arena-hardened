@@ -17,6 +17,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   roles.
 - Tool policy in `app/policy/retail.yaml`: roles, tools, argument rules and limits. The engine
   denies anything the file does not list, and works with any ADK app.
+- Taint tracking. After a session reads customer records or support notes, logging a note needs the
+  user's approval, whatever the text said.
 
 ### Changed
 

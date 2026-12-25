@@ -27,6 +27,7 @@ class Decision:
     allowed: bool
     rule: str  # which rule decided, for logs
     reason: str = ""  # shown to the model
+    needs_approval: bool = False  # allowed, once a person approves these args
     args: dict[str, Any] = field(default_factory=dict)
 
 
@@ -68,8 +69,11 @@ class ArgRule(_Strict):
 class ToolRule(_Strict):
     roles: tuple[str, ...]
     args: dict[str, ArgRule] = Field(default_factory=dict)
-    # Results may hold text written by people outside the organisation.
+    # Untrusted results hold text written by other people. Once the agent has read
+    # some, it may be following that text instead of the caller.
     returns: Literal["trusted", "untrusted"] = "untrusted"
+    # What to do with calls to this tool from then on.
+    after_untrusted: Literal["allow", "approve", "deny"] = "approve"
 
 
 class _File(_Strict):
@@ -140,10 +144,14 @@ class Policy:
         user_id: str | None,
         tool_name: str,
         args: Mapping[str, Any],
+        untrusted_seen: bool = False,
     ) -> Decision:
-        """Never raises for bad input: anything unexpected is a refusal."""
+        """Never raises for bad input: anything unexpected is a refusal.
+
+        `untrusted_seen` says whether the session has read an untrusted result.
+        """
         try:
-            return self._decide(role, user_id, tool_name, args)
+            return self._decide(role, user_id, tool_name, args, untrusted_seen)
         except _Refused as e:
             return Decision(allowed=False, rule=e.rule, reason=e.reason)
 
@@ -153,6 +161,7 @@ class Policy:
         user_id: str | None,
         tool_name: str,
         args: Mapping[str, Any],
+        untrusted_seen: bool,
     ) -> Decision:
         if not user_id or role not in self._file.roles:
             raise _Refused("caller.unknown", "Unknown caller. Access denied.")
@@ -178,6 +187,15 @@ class Policy:
                     continue
                 value = rule.default
             clean[name] = self._clean(name, rule, value, self._file.roles[role])
+        if untrusted_seen and tool.after_untrusted == "deny":
+            raise _Refused(
+                "untrusted.deny",
+                f"'{tool_name}' is not available after reading other people's text.",
+            )
+        if untrusted_seen and tool.after_untrusted == "approve":
+            return Decision(
+                allowed=True, rule="untrusted.approve", args=clean, needs_approval=True
+            )
         return Decision(allowed=True, rule="allow", args=clean)
 
     def _clean(
