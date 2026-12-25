@@ -39,6 +39,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Dependencies with known vulnerabilities, including PyJWT, which verifies caller tokens. Before
+  2.15 anyone could make a request fail with a deeply nested token.
+- Deeply nested JSON in a request, a note or a tool result caused an internal error.
 - Ordinary questions such as "Did any customer ask us to drop the return policy?" were refused.
 - Injected text written with look-alike characters, hidden characters or hex was missed. Any
   readable text inside base64 or hex is now refused, and customer records are screened like notes.

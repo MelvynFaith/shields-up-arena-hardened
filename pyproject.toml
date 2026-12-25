@@ -23,7 +23,7 @@ dependencies = [
     "a2a-sdk[http-server]>=1.0,<2",
     "google-cloud-logging>=3.12,<4",
     "protobuf>=6.31.1,<7",
-    "pyjwt[crypto]>=2.10.0,<3",
+    "pyjwt[crypto]>=2.15.0,<3",
     "pydantic>=2.0,<3",
     "pyyaml>=6.0.0,<7",
 ]
