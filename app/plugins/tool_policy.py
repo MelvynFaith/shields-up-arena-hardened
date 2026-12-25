@@ -10,6 +10,7 @@ from google.adk.plugins.base_plugin import BasePlugin
 from google.adk.tools.base_tool import BaseTool
 from google.adk.tools.tool_context import ToolContext
 
+from app.audit import AuditLog
 from app.policy import Policy
 
 # Session state: the untrusted tools whose results this session has read. It
@@ -29,11 +30,15 @@ class ToolPolicyPlugin(BasePlugin):
     """
 
     def __init__(
-        self, policy: Policy, role_for: Callable[[str | None], str | None]
+        self,
+        policy: Policy,
+        role_for: Callable[[str | None], str | None],
+        audit: AuditLog | None = None,
     ) -> None:
         super().__init__(name="tool_policy")
         self._policy = policy
         self._role_for = role_for
+        self._audit = audit or AuditLog()
 
     async def before_tool_callback(
         self,
@@ -44,15 +49,25 @@ class ToolPolicyPlugin(BasePlugin):
     ) -> dict | None:
         user_id = tool_context.user_id
         sources = tool_context.state.get(UNTRUSTED_SEEN) or []
+        role = self._role_for(user_id)
         decision = self._policy.decide(
-            role=self._role_for(user_id),
+            role=role,
             user_id=user_id,
             tool_name=tool.name,
             args=tool_args,
             untrusted_seen=bool(sources),
         )
+
+        def record(outcome: str) -> None:
+            # The model can invent a tool name, so only log names we know.
+            name = tool.name if tool.name in self._policy.tools else "unlisted"
+            self._audit.record(
+                tool_context, "tool_call", outcome, decision.rule, role=role, tool=name
+            )
+
         # Returning a dict skips the tool and hands that dict to the model.
         if not decision.allowed:
+            record("denied")
             return _NotRun(error=decision.reason)
         if decision.needs_approval:
             answer = tool_context.tool_confirmation
@@ -61,9 +76,12 @@ class ToolPolicyPlugin(BasePlugin):
                     hint=_approval_hint(tool.name, decision.args, sources)
                 )
                 tool_context.actions.skip_summarization = True
+                record("approval_requested")
                 return _NotRun(status="Waiting for the user to approve this action.")
             if not answer.confirmed:
+                record("declined")
                 return _NotRun(error="The user did not approve this action.")
+        record("approved" if decision.needs_approval else "allowed")
         # ADK calls the tool with this same dict, so change it in place.
         tool_args.clear()
         tool_args.update(decision.args)

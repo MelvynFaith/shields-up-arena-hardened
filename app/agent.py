@@ -39,6 +39,7 @@ from google.adk.tools.mcp_tool.mcp_session_manager import (
 from google.adk.tools.skill_toolset import SkillToolset
 from google.genai import types
 
+from .audit import AuditLog
 from .auth.settings import AuthSettings, ConfigError, is_deployed
 from .plugins.cards import mask_cards
 from .plugins.guards import looks_like_injection
@@ -178,13 +179,16 @@ root_agent = Agent(
     ],
 )
 
+# One log for both plugins, so a caller has the same pseudonym in every event.
+audit = AuditLog()
+
 app = App(
     root_agent=root_agent,
     # ADK's REST routes take the app name from the agent directory ("app"),
     # not from this field. Kept in sync so /a2a/{name} matches.
     name="app",
     plugins=[
-        ToolPolicyPlugin(policy, AuthSettings.from_env().role_for),
-        ScreeningPlugin(policy, build_model_armor()),
+        ToolPolicyPlugin(policy, AuthSettings.from_env().role_for, audit),
+        ScreeningPlugin(policy, build_model_armor(), audit),
     ],
 )
