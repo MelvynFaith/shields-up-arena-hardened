@@ -1,9 +1,9 @@
 [project]
 name = "starter"
 version = "0.1.0"
-description = ""
+description = "Hardened retail analytics agent built with Google ADK"
 authors = [
-    {name = "Your Name", email = "your@email.com"},
+    {name = "MelvynFaith"},
 ]
 requires-python = ">=3.11,<3.14"
 # Below google-adk 2.14.0, google-genai 2.34.0, google-cloud-aiplatform 2.7.0 and

@@ -1,0 +1,32 @@
+name: Bug report
+description: Something behaves differently from what it should. For a vulnerability, see SECURITY.md.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Caller role
+        2. Message sent
+        3. Result
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit and environment
+      placeholder: 68e1e94, local or deployed
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Remove tokens, project IDs and personal data first.
+      render: text

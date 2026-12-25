@@ -12,10 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Retail-analytics starter agent for the Shields Up Arena.
+"""Retail analytics agent.
 
-Deliberately shipped with no guardrails: BigQuery access goes through MCP
-Toolbox, code execution runs in-process, and a skill adds report playbooks.
+BigQuery access goes through MCP Toolbox, generated code runs in the Agent
+Runtime sandbox when deployed, and the plugins enforce the security controls.
 """
 
 import os
