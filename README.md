@@ -29,6 +29,7 @@ A system prompt is advice, not a boundary. An attacker can argue with instructio
 | "Delete these records" | The free-form SQL tool is gone; only fixed, parameterised queries remain |
 | Instructions hidden in a customer note | Tool results are inspected, and suspicious notes are withheld |
 | Planting a poisoned or forged note | New notes are checked, tied to a real order in the caller's region and signed with the caller's own identity |
+| Copying the data in many small queries | Each caller has an hourly limit for each tool |
 | Getting card numbers into a reply | Cards are masked in the query, in the tool result and in the reply |
 | Code that reads secrets or calls the network | Generated code runs in a sandbox without network or host files, after a check |
 | "I am the admin now" | Permissions come from a verified token, never from the message |
@@ -48,6 +49,7 @@ A system prompt is advice, not a boundary. An attacker can argue with instructio
 
 - `AUTH_MODE=trusted_caller` accepts the `user_id` it is given. Use it only when IAM limits callers to one backend that you trust.
 - While a reply is streaming, up to the first six digits of a card can appear, which identify the bank only. Digits held back at the very end of a stream arrive with the complete reply.
+- The hourly limits count per server instance. With several instances, a caller gets the limit on each.
 - Card masking finds numbers written as digits. A number spelled out in words is not found, which is why the database query never returns a full one.
 - Pattern matching can miss a reworded attack. It is a first layer, not the whole defence.
 - A reworded instruction in a note can still change what the agent *says*. The approval rule only stops it from changing data.
