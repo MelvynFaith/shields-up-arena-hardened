@@ -31,6 +31,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A support note could carry any author, order or instruction. The author is now the caller, the
+  order must exist in the region, and text that reads like instructions is refused.
 - A deployed server without a sandbox ran generated code on itself. It now refuses to start.
 - The generated code check was a list of patterns and easy to avoid. It now allows only the modules
   that charts and arithmetic need, and reads the code the same way ADK does.
