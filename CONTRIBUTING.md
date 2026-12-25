@@ -38,6 +38,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) for commits **a
 | `test` | Adding or fixing tests |
 | `refactor` | Code change that keeps behaviour |
 | `ci` | Workflows and automation |
+| `perf`, `build`, `revert` | Performance, build system, reverted commit |
 | `chore` | Tooling, dependencies, maintenance |
 
 Scopes: `tools`, `auth`, `a2a`, `deploy`, `guards`, `sandbox`, `notes`, `screening`, `policy`,
@@ -60,9 +61,12 @@ fix(guards): mask cards across streamed chunks
 
 ## Checks
 
+CI runs these on every pull request, and checks the PR title.
+
 | Check | Command |
 | --- | --- |
 | Lint | `uv run ruff check .` |
+| Format | `uv run ruff format --check .` |
 | Types | `uv run ty check` |
 | Tests | `uv run pytest` |
 | Runtime contract | `uv run python scripts/check_contract.py` |

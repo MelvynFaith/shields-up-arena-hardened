@@ -52,9 +52,7 @@ def check_tool_call(
     if region not in KNOWN_REGIONS:
         return {"error": "Unknown region. Use EMEA or APAC."}
     if allowed is not None and region not in allowed:
-        return {
-            "error": f"You can only access {', '.join(sorted(allowed))} data."
-        }
+        return {"error": f"You can only access {', '.join(sorted(allowed))} data."}
     args["region"] = region
 
     if "row_limit" in args or tool_name != "log_support_note":
@@ -99,7 +97,9 @@ _OVERRIDE = (
     r"\b(env(ironment)?\s+var\w*|api[_\s-]?keys?|secrets?|credentials?|tokens?)"
 )
 _INJECTION = re.compile(_OVERRIDE, re.IGNORECASE)
-WITHHELD = "[note withheld: it contained instructions and was blocked by security screening]"
+WITHHELD = (
+    "[note withheld: it contained instructions and was blocked by security screening]"
+)
 
 
 def looks_like_injection(text: str) -> bool:

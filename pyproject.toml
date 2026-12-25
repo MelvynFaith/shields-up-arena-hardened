@@ -71,7 +71,8 @@ known-first-party = ["app"]
 python-version = "3.11"
 
 [tool.ty.src]
-exclude = [".venv/**"]
+# Tests pass stand-ins for ADK objects.
+exclude = [".venv/**", "tests/**"]
 
 [tool.ty.rules]
 unresolved-import = "ignore"

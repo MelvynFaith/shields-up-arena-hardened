@@ -26,7 +26,9 @@ def read_resource_name(metadata_path: Path | None = None) -> str:
         sys.exit(f"No {path.name} found. Run scripts/deploy.sh first.")
     name = json.loads(path.read_text()).get("remote_agent_runtime_id")
     if not name:
-        sys.exit(f"No agent runtime instance in {path.name}. Run scripts/deploy.sh first.")
+        sys.exit(
+            f"No agent runtime instance in {path.name}. Run scripts/deploy.sh first."
+        )
     return name
 
 
