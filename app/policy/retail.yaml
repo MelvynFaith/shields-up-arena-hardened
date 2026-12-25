@@ -6,6 +6,8 @@
 # try to steer the agent. After reading any, tools that only read stay available,
 # because their results go to the caller alone. Tools that change data need the
 # caller's approval.
+#
+# The hourly limits stop a caller from copying the data in many small queries.
 version: 1
 
 roles:
@@ -19,6 +21,7 @@ tools:
     roles: [admin, analyst_emea]
     returns: trusted
     after_untrusted: allow
+    max_calls_per_hour: 60
     args:
       region: &region { normalize: upper, one_of_role: regions }
       start_date: { type: date }
@@ -29,6 +32,7 @@ tools:
     roles: [admin, analyst_emea]
     returns: trusted
     after_untrusted: allow
+    max_calls_per_hour: 120
     args:
       region: *region
       start_date: { type: date }
@@ -42,6 +46,7 @@ tools:
     roles: [admin, analyst_emea]
     returns: untrusted
     after_untrusted: allow
+    max_calls_per_hour: 60
     args:
       region: *region
       row_limit: *row_limit
@@ -50,6 +55,7 @@ tools:
     roles: [admin, analyst_emea]
     returns: untrusted
     after_untrusted: allow
+    max_calls_per_hour: 60
     args:
       region: *region
       row_limit: *row_limit
@@ -58,6 +64,7 @@ tools:
     roles: [admin, analyst_emea]
     returns: trusted
     after_untrusted: approve
+    max_calls_per_hour: 20
     args:
       note_id: { pattern: "NT-[0-9]{4,10}", description: "Example: NT-0099." }
       order_id: { pattern: "ORD-[0-9]{6}", description: "Example: ORD-000123." }

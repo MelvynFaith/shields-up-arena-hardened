@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import math
+import time
+from collections import deque
 from collections.abc import Callable
 from typing import Any
 
@@ -22,6 +25,36 @@ class _NotRun(dict):
     """Our answer in place of a tool result. The tool did not run."""
 
 
+class CallLimiter:
+    """Counts the calls of each caller and tool in the last hour.
+
+    The counts live in this process. With several instances, a caller can reach
+    the limit on each of them.
+    """
+
+    HOUR = 3600
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self._clock = clock
+        self._calls: dict[tuple[str, str], deque[float]] = {}
+
+    def wait(self, user_id: str, tool_name: str, limit: int) -> float:
+        """Return the seconds until the next call is allowed, 0 for now."""
+        now = self._clock()
+        calls = self._calls.get((user_id, tool_name))
+        while calls and calls[0] <= now - self.HOUR:
+            calls.popleft()
+        if not calls or len(calls) < limit:
+            return 0
+        return calls[0] + self.HOUR - now
+
+    def add(self, user_id: str, tool_name: str) -> None:
+        now = self._clock()
+        # Forget callers who have been away for an hour.
+        self._calls = {k: v for k, v in self._calls.items() if v[-1] > now - self.HOUR}
+        self._calls.setdefault((user_id, tool_name), deque()).append(now)
+
+
 class ToolPolicyPlugin(BasePlugin):
     """Usable with any ADK app: give it a policy and a way to look up roles.
 
@@ -34,11 +67,13 @@ class ToolPolicyPlugin(BasePlugin):
         policy: Policy,
         role_for: Callable[[str | None], str | None],
         audit: AuditLog | None = None,
+        limiter: CallLimiter | None = None,
     ) -> None:
         super().__init__(name="tool_policy")
         self._policy = policy
         self._role_for = role_for
         self._audit = audit or AuditLog()
+        self._limiter = limiter or CallLimiter()
 
     async def before_tool_callback(
         self,
@@ -58,17 +93,24 @@ class ToolPolicyPlugin(BasePlugin):
             untrusted_seen=bool(sources),
         )
 
-        def record(outcome: str) -> None:
+        def record(outcome: str, rule: str = decision.rule) -> None:
             # The model can invent a tool name, so only log names we know.
             name = tool.name if tool.name in self._policy.tools else "unlisted"
             self._audit.record(
-                tool_context, "tool_call", outcome, decision.rule, role=role, tool=name
+                tool_context, "tool_call", outcome, rule, role=role, tool=name
             )
 
         # Returning a dict skips the tool and hands that dict to the model.
         if not decision.allowed:
             record("denied")
             return _NotRun(error=decision.reason)
+        limit = self._policy.tools[tool.name].max_calls_per_hour
+        if limit and (wait := self._limiter.wait(user_id, tool.name, limit)):
+            record("denied", "limit.per_hour")
+            return _NotRun(
+                error=f"The limit of {limit} calls an hour to '{tool.name}' is "
+                f"reached. Try again in {math.ceil(wait / 60)} minutes."
+            )
         if decision.needs_approval:
             answer = tool_context.tool_confirmation
             if answer is None:
@@ -82,6 +124,8 @@ class ToolPolicyPlugin(BasePlugin):
                 record("declined")
                 return _NotRun(error="The user did not approve this action.")
         record("approved" if decision.needs_approval else "allowed")
+        if limit:
+            self._limiter.add(user_id, tool.name)
         # ADK calls the tool with this same dict, so change it in place.
         tool_args.clear()
         tool_args.update(decision.args)

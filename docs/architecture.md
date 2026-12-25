@@ -70,6 +70,7 @@ tools:
     roles: [support]
     returns: untrusted        # results hold text written by other people
     after_untrusted: allow    # still available after reading such text
+    max_calls_per_hour: 100   # for each caller
     args:
       country: { normalize: upper, one_of_role: countries }
       limit: { type: integer, default: 10, max: 50 }
@@ -99,4 +100,4 @@ Each event is one JSON line on standard output:
 | `code` | `blocked` |
 | `reply` | `masked` |
 
-`caller` is a keyed pseudonym, not the user id. Message text, arguments and results are never logged. Worth an alert: many `denied` events from one `caller`, or any `tool.unlisted` rule.
+`caller` is a keyed pseudonym, not the user id. Message text, arguments and results are never logged. Worth an alert: many `denied` events from one `caller`, or any `tool.unlisted` or `limit.per_hour` rule.
