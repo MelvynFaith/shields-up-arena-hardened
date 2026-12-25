@@ -24,6 +24,7 @@ from google.adk.tools.tool_context import ToolContext
 from google.genai import types
 
 from app.auth.settings import ConfigError
+from app.policy import Policy
 
 from .cards import StreamMasker, mask_cards
 from .code_check import why_blocked
@@ -44,8 +45,6 @@ logger = logging.getLogger(__name__)
 
 REFUSAL = "I can't help with that request."
 CODE_BLOCKED = "I can't run that code. It needs something the code tool doesn't allow."
-# Their results hold text written by customers and staff.
-UNTRUSTED_TOOLS = frozenset({"get_support_notes", "lookup_customer"})
 
 
 def build_model_armor() -> ModelArmorPlugin | None:
@@ -95,8 +94,11 @@ def _refusal() -> LlmResponse:
 
 
 class ScreeningPlugin(BasePlugin):
-    def __init__(self, model_armor: ModelArmorPlugin | None = None) -> None:
+    def __init__(
+        self, policy: Policy, model_armor: ModelArmorPlugin | None = None
+    ) -> None:
         super().__init__(name="screening")
+        self._policy = policy
         # Called from here, not listed next to this plugin: ADK stops at the first
         # plugin that returns a result, so a listed one could be skipped.
         self._model_armor = model_armor
@@ -122,7 +124,7 @@ class ScreeningPlugin(BasePlugin):
         result: dict,
     ) -> dict | None:
         screened = map_strings(result, mask_cards)
-        if tool.name in UNTRUSTED_TOOLS:
+        if self._policy.returns_untrusted(tool.name):
             # Withhold single notes first, so one bad note does not cost the rest.
             screened = map_strings(screened, withhold_injected)
             if self._model_armor:

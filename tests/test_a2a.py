@@ -12,12 +12,14 @@ from google.adk.runners import InMemoryRunner
 from google.genai import types
 from starlette.testclient import TestClient
 
+from app.agent import policy
 from app.app_utils.a2a import attach_a2a_routes
 from app.auth.middleware import CallerIdentityMiddleware
 from app.auth.settings import AuthMode, AuthSettings
 from app.auth.verifier import InvalidToken
-from app.plugins.caller_scope import CallerScopePlugin
+from app.plugins.tool_policy import ToolPolicyPlugin
 
+NOVEMBER = {"region": "EMEA", "start_date": "2025-11-01", "end_date": "2025-11-30"}
 AGENT = "planner@partner.iam.gserviceaccount.com"
 
 
@@ -27,12 +29,12 @@ class CallsSalesOnce(BaseLlm):
         if last.function_response:
             part = types.Part(text=str(last.function_response.response))
         else:
-            call = types.FunctionCall(name="summarize_sales", args={"region": "EMEA"})
+            call = types.FunctionCall(name="summarize_sales", args=NOVEMBER)
             part = types.Part(function_call=call)
         yield LlmResponse(content=types.Content(role="model", parts=[part]))
 
 
-def summarize_sales(region: str, group_by: str = "total") -> dict:
+def summarize_sales(region: str, start_date: str, end_date: str, group_by: str) -> dict:
     """Stand-in for the MCP tool."""
     return {"revenue": 53631}
 
@@ -56,7 +58,11 @@ def client(mode: AuthMode) -> TestClient:
         tools=[summarize_sales],
     )
     runner = InMemoryRunner(
-        app=App(name="app", root_agent=agent, plugins=[CallerScopePlugin(settings)])
+        app=App(
+            name="app",
+            root_agent=agent,
+            plugins=[ToolPolicyPlugin(policy, settings.role_for)],
+        )
     )
 
     @contextlib.asynccontextmanager

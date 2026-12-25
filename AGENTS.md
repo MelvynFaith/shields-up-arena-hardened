@@ -22,10 +22,19 @@ Read `CONTRIBUTING.md` for branch, commit and PR rules.
 - `app/plugins/guards.py`: guard logic with no ADK imports, so it can be tested offline.
 - `app/plugins/cards.py`: card masking, for whole and streamed text.
 - `app/plugins/code_check.py`: checks generated Python before it runs.
-- `app/plugins/caller_scope.py`, `app/plugins/screening.py`: ADK plugins that call the guard logic.
+- `app/policy/retail.yaml`: who may call which tool with which arguments. Unlisted means denied.
+- `app/policy/engine.py`: applies the policy. No ADK imports and nothing specific to retail.
+- `app/plugins/tool_policy.py`, `app/plugins/screening.py`: the ADK plugins that enforce it all.
 - `app/skills/`: formatting playbooks. They are guidance, never facts.
 - `mcp-toolbox/tools.yaml`: the only database queries the agent can run.
 - `scripts/`: data seeding, deployment and the contract check.
+
+## Adding a tool
+
+1. Add the statement to `mcp-toolbox/tools.yaml` with fixed SQL and named parameters.
+2. Add the tool and every parameter to `app/policy/retail.yaml`. Until then it is denied.
+3. Add the table to `scripts/grant_table_access.py` if it is new.
+4. Test the SQL in `tests/test_tools_sql.py` and the denied cases in `tests/test_policy.py`.
 
 ## Contracts to keep
 
