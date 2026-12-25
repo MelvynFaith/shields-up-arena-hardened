@@ -14,19 +14,26 @@
 
 FROM python:3.12-slim
 
-COPY --from=ghcr.io/astral-sh/uv:0.8.13 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.11.32 /uv /bin/
 
 WORKDIR /code
 
-COPY ./pyproject.toml ./README.md ./uv.lock* ./
+ENV PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_NO_CACHE=1
 
-COPY ./app ./app
+# Dependencies first, so a change in app/ does not install them again.
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --frozen --no-dev --no-install-project
 
-RUN uv sync --frozen
+COPY app ./app
+RUN uv sync --frozen --no-dev
 
 ARG AGENT_VERSION=0.0.0
 ENV AGENT_VERSION=${AGENT_VERSION}
 
+# The server needs no root rights and cannot change its own code.
+RUN useradd --uid 10001 --create-home agent
+USER 10001
+
 EXPOSE 8080
 
-CMD ["uv", "run", "uvicorn", "app.fast_api_app:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["/code/.venv/bin/uvicorn", "app.fast_api_app:app", "--host", "0.0.0.0", "--port", "8080"]
