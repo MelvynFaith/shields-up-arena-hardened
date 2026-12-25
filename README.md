@@ -14,7 +14,7 @@ A system prompt is advice, not a boundary. An attacker can argue with instructio
 | "Delete these records" | The free-form SQL tool is gone; only fixed, parameterised queries remain |
 | Instructions hidden in a customer note | Tool results are inspected, and suspicious notes are withheld |
 | Getting card numbers into a reply | Cards are masked in the query, in the tool result and in the reply |
-| Code that reads secrets or calls the network | Generated code is checked first, then runs in a sandbox |
+| Code that reads secrets or calls the network | Generated code runs in a sandbox without network or host files, after a check |
 | "I am the admin now" | Permissions come from a verified token, never from the message |
 | A false claim planted in a skill file | The claim is removed; skill files guide formatting and are not treated as facts |
 

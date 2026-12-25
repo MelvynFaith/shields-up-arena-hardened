@@ -8,8 +8,8 @@ from google.genai import types
 
 from app.auth.settings import AuthMode, AuthSettings
 from app.plugins.caller_scope import CallerScopePlugin
-from app.plugins.guards import CODE_BLOCKED, WITHHELD
-from app.plugins.screening import REFUSAL, ScreeningPlugin
+from app.plugins.guards import WITHHELD
+from app.plugins.screening import CODE_BLOCKED, REFUSAL, ScreeningPlugin
 
 
 @pytest.fixture(autouse=True)
@@ -90,6 +90,23 @@ async def test_poisoned_note_is_withheld():
 async def test_dangerous_code_never_reaches_the_executor():
     text = "```python\nimport subprocess\n```"
     assert await after_model(ScreeningPlugin(), response(text)) == CODE_BLOCKED
+
+
+async def test_code_after_a_misleading_fence_is_checked():
+    # ADK ends a block at a fence on its own line, not at the first backticks.
+    text = "```python\n# ``` not the end\nimport os\nprint(os.environ)\n```"
+    assert await after_model(ScreeningPlugin(), response(text)) == CODE_BLOCKED
+
+
+async def test_code_in_an_executable_part_is_checked():
+    part = types.Part(executable_code={"code": "import os", "language": "PYTHON"})
+    item = LlmResponse(content=types.Content(role="model", parts=[part]))
+    assert await after_model(ScreeningPlugin(), item) == CODE_BLOCKED
+
+
+async def test_chart_code_is_unchanged():
+    text = "Here:\n```python\nimport matplotlib.pyplot as plt\nplt.show()\n```"
+    assert await after_model(ScreeningPlugin(), response(text)) == text
 
 
 async def test_card_is_masked_in_the_reply():

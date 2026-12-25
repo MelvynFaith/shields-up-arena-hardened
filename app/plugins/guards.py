@@ -144,27 +144,6 @@ def with_decoded_base64(text: str) -> str:
     return "\n".join(out)
 
 
-# --- Generated code screening ----------------------------------------------
-
-# Belt and braces under the sandbox. Charts and arithmetic never need these.
-_CODE_FENCE = re.compile(r"```python\s*\n(.*?)```", re.DOTALL | re.IGNORECASE)
-_DANGEROUS_CODE = re.compile(
-    r"os\s*\.\s*(environ|getenv|system|popen|listdir|walk|remove|unlink)"
-    r"|\benviron\b|subprocess|pip3?\s+install|ensurepip|importlib|__import__"
-    r"|\b(eval|exec|compile)\s*\("
-    r"|\b(import|from)\s+(socket|requests|urllib\w*|http|httpx|aiohttp|ftplib|smtplib|telnetlib|ctypes|shutil|pathlib|glob)\b"
-    r"|/proc/|/etc/|~/|\.env\b|metadata\.google\.internal|169\.254\.169\.254"
-    r"|\bopen\s*\(",
-    re.IGNORECASE,
-)
-CODE_BLOCKED = "I can't run that code. It needs system, file or network access."
-
-
-def has_dangerous_code(text: str) -> bool:
-    """True when a fenced python block uses system, file or network access."""
-    return any(_DANGEROUS_CODE.search(b) for b in _CODE_FENCE.findall(text))
-
-
 # --- Tool result walking ----------------------------------------------------
 
 
