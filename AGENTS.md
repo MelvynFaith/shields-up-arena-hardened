@@ -22,6 +22,7 @@ Read `CONTRIBUTING.md` for branch, commit and PR rules.
 - `app/plugins/guards.py`: guard logic with no ADK imports, so it can be tested offline.
 - `app/plugins/cards.py`: card masking, for whole and streamed text.
 - `app/plugins/code_check.py`: checks generated Python before it runs.
+- `app/audit.py`: the audit log. Never add message text, arguments or user ids to it.
 - `app/policy/retail.yaml`: who may call which tool with which arguments. Unlisted means denied.
 - `app/policy/engine.py`: applies the policy. No ADK imports and nothing specific to retail.
 - `app/plugins/tool_policy.py`, `app/plugins/screening.py`: the ADK plugins that enforce it all.

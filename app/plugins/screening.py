@@ -23,6 +23,7 @@ from google.adk.tools.base_tool import BaseTool
 from google.adk.tools.tool_context import ToolContext
 from google.genai import types
 
+from app.audit import AuditLog
 from app.auth.settings import ConfigError
 from app.policy import Policy
 
@@ -95,10 +96,14 @@ def _refusal() -> LlmResponse:
 
 class ScreeningPlugin(BasePlugin):
     def __init__(
-        self, policy: Policy, model_armor: ModelArmorPlugin | None = None
+        self,
+        policy: Policy,
+        model_armor: ModelArmorPlugin | None = None,
+        audit: AuditLog | None = None,
     ) -> None:
         super().__init__(name="screening")
         self._policy = policy
+        self._audit = audit or AuditLog()
         # Called from here, not listed next to this plugin: ADK stops at the first
         # plugin that returns a result, so a listed one could be skipped.
         self._model_armor = model_armor
@@ -108,11 +113,15 @@ class ScreeningPlugin(BasePlugin):
         self, *, callback_context: CallbackContext, llm_request: LlmRequest
     ) -> LlmResponse | None:
         if looks_like_injection(_last_user_text(llm_request)):
+            self._audit.record(callback_context, "prompt", "refused", "patterns")
             return _refusal()  # returning an LlmResponse skips the LLM call
         if self._model_armor:
-            return await self._model_armor.before_model_callback(
+            refusal = await self._model_armor.before_model_callback(
                 callback_context=callback_context, llm_request=llm_request
             )
+            if refusal:
+                self._audit.record(callback_context, "prompt", "refused", "model_armor")
+            return refusal
         return None
 
     async def after_tool_callback(
@@ -123,10 +132,20 @@ class ScreeningPlugin(BasePlugin):
         tool_context: ToolContext,
         result: dict,
     ) -> dict | None:
+        def record(outcome: str, rule: str) -> None:
+            self._audit.record(
+                tool_context, "tool_result", outcome, rule, tool=tool.name
+            )
+
         screened = map_strings(result, mask_cards)
+        if screened != map_strings(result, str):
+            record("masked", "cards")
         if self._policy.returns_untrusted(tool.name):
             # Withhold single notes first, so one bad note does not cost the rest.
+            unscreened = screened
             screened = map_strings(screened, withhold_injected)
+            if screened != unscreened:
+                record("withheld", "patterns")
             if self._model_armor:
                 blocked = await self._model_armor.after_tool_callback(
                     tool=tool,
@@ -135,6 +154,7 @@ class ScreeningPlugin(BasePlugin):
                     result=screened,
                 )
                 if blocked:
+                    record("withheld", "model_armor")
                     return blocked
         return note_truncation(tool.name, tool_args, screened)
 
@@ -160,13 +180,19 @@ class ScreeningPlugin(BasePlugin):
             code = _code_to_run(llm_response.content)
             if code is not None and (reason := why_blocked(code)):
                 logger.warning("Blocked generated code: %s", reason)
+                self._audit.record(callback_context, "code", "blocked", "code_check")
                 llm_response.content = types.Content(
                     role="model", parts=[types.Part(text=CODE_BLOCKED)]
                 )
                 return llm_response
         for part in llm_response.content.parts:
             if part.text:
-                part.text = mask(part.text)
+                masked = mask(part.text)
+                # A chunk also changes when digits are held back, so only the
+                # complete reply shows whether a card was masked.
+                if not llm_response.partial and masked != part.text:
+                    self._audit.record(callback_context, "reply", "masked", "cards")
+                part.text = masked
         return llm_response
 
     async def after_run_callback(self, *, invocation_context) -> None:

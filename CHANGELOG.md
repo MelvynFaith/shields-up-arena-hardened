@@ -21,6 +21,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   user's approval, whatever the text said.
 - Local mode: `uv run python -m local_dev.chat` runs the agent on made-up data without Google Cloud.
 - Benchmark in `evals/`: requests served and attacks that succeed, with the controls on and off.
+- Audit log: one JSON line for every tool decision, refusal, withheld result, masked card and
+  blocked code, without message text, arguments or user ids.
 
 ### Changed
 
