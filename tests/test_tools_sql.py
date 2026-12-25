@@ -3,7 +3,7 @@
 import duckdb
 import pytest
 
-from .toolbox import FakeToolbox
+from local_dev.toolbox import FakeToolbox
 
 NOVEMBER = {"region": "EMEA", "start_date": "2025-11-01", "end_date": "2025-11-30"}
 

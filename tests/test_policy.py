@@ -8,8 +8,7 @@ import yaml
 from app.agent import policy, root_agent
 from app.policy import Policy, PolicyError
 from app.policy.engine import ToolRule
-
-from .toolbox import TOOLS_YAML
+from local_dev.toolbox import TOOLS_YAML
 
 DATES = {"start_date": "2025-11-01", "end_date": "2025-11-30"}
 NOTE = {

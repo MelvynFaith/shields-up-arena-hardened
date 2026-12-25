@@ -5,9 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from local_dev.toolbox import statements
 from scripts.grant_table_access import TABLE_ROLES, grant_statements
-
-from .toolbox import statements
 
 ROOT = Path(__file__).parents[1]
 MEMBER = "serviceAccount:retail-toolbox-sa@my-project.iam.gserviceaccount.com"

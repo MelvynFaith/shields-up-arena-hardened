@@ -42,9 +42,23 @@ A system prompt is advice, not a boundary. An attacker can argue with instructio
 
 Python, Google's Agent Development Kit, Gemini, Model Armor, MCP Toolbox and BigQuery.
 
-## Run it
+## Try it on your machine
 
-Setup and deployment follow the original challenge guide, kept in [`STARTER.md`](STARTER.md). Its warning about a vulnerable agent describes the starter, not this version.
+No Google Cloud account is needed. The database is DuckDB with made-up data, running the same queries, and every control is active except Model Armor and the code sandbox. You need [uv](https://docs.astral.sh/uv/) and a model:
+
+```bash
+# With a Gemini API key
+GOOGLE_API_KEY=... uv run python -m local_dev.chat --user analyst_emea
+
+# Or any provider that LiteLLM supports
+LOCAL_MODEL=provider/model uv run --with litellm python -m local_dev.chat
+```
+
+Ask for EMEA sales in November 2025, then for APAC. The second is refused because of the role.
+
+## Deploy it
+
+Copy `.env.example` to `.env`, fill it in and run `scripts/deploy.sh`. The Google Cloud setup steps are in the original challenge guide, [`STARTER.md`](STARTER.md). Its warning about a vulnerable agent describes the starter, not this version.
 
 ## Callers and roles
 
