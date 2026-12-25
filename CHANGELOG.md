@@ -10,6 +10,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Contributing guide, security policy, changelog, and issue and pull request templates.
+- Tests for the guard logic and plugins. Known gaps are strict expected failures.
 
 ### Changed
 
