@@ -23,6 +23,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Benchmark in `evals/`: requests served and attacks that succeed, with the controls on and off.
 - Audit log: one JSON line for every tool decision, refusal, withheld result, masked card and
   blocked code, without message text, arguments or user ids.
+- Architecture guide, threat model and decision records in `docs/`.
 
 ### Changed
 
@@ -31,7 +32,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Breaking:** outside `dev`, only the run, session, Agent Runtime and A2A routes are served, and
   callers cannot set session state or events.
 - `AGENTS.md` describes this repository instead of the challenge starter.
-- The README states that `user_id` is supplied by the caller and lists the known gaps.
 - **Breaking:** the scorer gets no access unless `SCORER_SERVICE_ACCOUNT` is set. If you deployed
   before, remove its binding from your engine.
 - **Breaking:** the local code tool is off unless `ALLOW_UNSAFE_LOCAL_CODE=true`.

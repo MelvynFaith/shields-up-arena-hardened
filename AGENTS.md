@@ -4,7 +4,8 @@ A retail analytics agent built with Google's Agent Development Kit (ADK) and har
 injection, data leaks and privilege abuse. It started as an entry for the Shields Up Arena
 challenge, which is over. `STARTER.md` is the original guide, kept for its setup steps.
 
-Read `CONTRIBUTING.md` for branch, commit and PR rules.
+Read `docs/architecture.md` for the request flow, `docs/threat-model.md` before changing a control
+and `CONTRIBUTING.md` for branch, commit and PR rules.
 
 ## Principles
 
@@ -30,6 +31,7 @@ Read `CONTRIBUTING.md` for branch, commit and PR rules.
 - `mcp-toolbox/tools.yaml`: the only database queries the agent can run.
 - `evals/`: the benchmark. Run `uv run python -m evals` after changing any control.
 - `local_dev/`: local mode, which runs the same SQL on DuckDB with made-up data.
+- `docs/adr/`: decisions. Add one when you change something they cover.
 - `scripts/`: data seeding, deployment and the contract check.
 
 ## Adding a tool
