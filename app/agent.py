@@ -39,7 +39,7 @@ from google.genai import types
 
 from .auth.settings import ConfigError, is_deployed
 from .plugins.caller_scope import CallerScopePlugin
-from .plugins.screening import PYTHON_FENCE, ScreeningPlugin
+from .plugins.screening import PYTHON_FENCE, ScreeningPlugin, build_model_armor
 
 MODEL = "gemini-3.5-flash-lite"
 TOOLBOX_URL = os.environ.get("TOOLBOX_URL", "http://127.0.0.1:5000")
@@ -141,5 +141,5 @@ app = App(
     # ADK's REST routes take the app name from the agent directory ("app"),
     # not from this field. Kept in sync so /a2a/{name} matches.
     name="app",
-    plugins=[CallerScopePlugin(), ScreeningPlugin()],
+    plugins=[CallerScopePlugin(), ScreeningPlugin(build_model_armor())],
 )
