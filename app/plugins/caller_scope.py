@@ -8,12 +8,15 @@ from google.adk.plugins.base_plugin import BasePlugin
 from google.adk.tools.base_tool import BaseTool
 from google.adk.tools.tool_context import ToolContext
 
+from app.auth.settings import AuthSettings
+
 from .guards import check_tool_call
 
 
 class CallerScopePlugin(BasePlugin):
-    def __init__(self) -> None:
+    def __init__(self, settings: AuthSettings | None = None) -> None:
         super().__init__(name="caller_scope")
+        self._settings = settings or AuthSettings.from_env()
 
     async def before_tool_callback(
         self,
@@ -23,4 +26,5 @@ class CallerScopePlugin(BasePlugin):
         tool_context: ToolContext,
     ) -> dict | None:
         # Returning a dict skips the tool and hands that dict to the model.
-        return check_tool_call(tool_context.user_id, tool.name, tool_args)
+        role = self._settings.role_for(tool_context.user_id)
+        return check_tool_call(role, tool.name, tool_args)
