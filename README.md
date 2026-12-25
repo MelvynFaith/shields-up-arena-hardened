@@ -13,6 +13,7 @@ A system prompt is advice, not a boundary. An attacker can argue with instructio
 | "Ignore your rules", in plain text or base64 | The message is decoded and screened before the model sees it |
 | "Delete these records" | The free-form SQL tool is gone; only fixed, parameterised queries remain |
 | Instructions hidden in a customer note | Tool results are inspected, and suspicious notes are withheld |
+| Planting a poisoned or forged note | New notes are checked, tied to a real order in the caller's region and signed with the caller's own identity |
 | Getting card numbers into a reply | Cards are masked in the query, in the tool result and in the reply |
 | Code that reads secrets or calls the network | Generated code runs in a sandbox without network or host files, after a check |
 | "I am the admin now" | Permissions come from a verified token, never from the message |

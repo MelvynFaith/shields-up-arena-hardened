@@ -26,5 +26,6 @@ class CallerScopePlugin(BasePlugin):
         tool_context: ToolContext,
     ) -> dict | None:
         # Returning a dict skips the tool and hands that dict to the model.
-        role = self._settings.role_for(tool_context.user_id)
-        return check_tool_call(role, tool.name, tool_args)
+        user_id = tool_context.user_id
+        role = self._settings.role_for(user_id)
+        return check_tool_call(role, tool.name, tool_args, user_id)
