@@ -172,7 +172,7 @@ def _parse_object(raw: bytes) -> dict[str, Any]:
         return {}
     try:
         body = json.loads(raw)
-    except ValueError:
+    except (ValueError, RecursionError):  # RecursionError: nested too deeply
         raise Rejected(400, "Body must be JSON") from None
     if body is None:
         return {}

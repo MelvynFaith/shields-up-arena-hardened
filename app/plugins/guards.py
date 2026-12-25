@@ -113,8 +113,8 @@ def map_strings(value: Any, fn) -> Any:
         if stripped[:1] in "[{":
             try:
                 return json.dumps(map_strings(json.loads(value), fn))
-            except ValueError:
-                pass
+            except (ValueError, RecursionError):
+                pass  # not JSON, or nested too deeply: judge it as plain text
         return fn(value)
     if isinstance(value, list):
         return [map_strings(v, fn) for v in value]
@@ -132,7 +132,7 @@ def count_rows(result: Any) -> int:
     for item in result.get("content") or [] if isinstance(result, dict) else []:
         try:
             data = json.loads(item.get("text") or "")
-        except (AttributeError, TypeError, ValueError):
+        except (AttributeError, TypeError, ValueError, RecursionError):
             continue
         if isinstance(data, list):
             count += len(data)

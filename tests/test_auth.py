@@ -119,6 +119,15 @@ def test_garbage_token_is_rejected_without_a_key_lookup():
         TokenVerifier(OIDC).user_id("not-a-token")
 
 
+def test_deeply_nested_token_is_rejected():
+    # PyJWT before 2.15 raised RecursionError here, before any signature check.
+    header = jwt.utils.base64url_encode(b'{"alg":"RS256","kid":"k","typ":"JWT"}')
+    payload = jwt.utils.base64url_encode(b"[" * 100_000 + b"]" * 100_000)
+    nested = b".".join([header, payload, b"c2ln"]).decode()
+    with pytest.raises(InvalidToken):
+        TokenVerifier(OIDC).user_id(nested)
+
+
 # --- Request binding ---
 
 
@@ -171,6 +180,11 @@ def test_body_reaches_the_agent_unchanged():
     raw = json.dumps({"userId": ANA, "newMessage": {"parts": [{"text": "hé"}]}})
     out = client().post("/run_sse", content=raw.encode(), headers=AUTH)
     assert out.json()["body"] == raw
+
+
+def test_deeply_nested_body_is_refused():
+    raw = b'{"user_id": ' + b"[" * 100_000 + b"]" * 100_000 + b"}"
+    assert client().post("/run", content=raw, headers=AUTH).status_code == 400
 
 
 @pytest.mark.parametrize(
