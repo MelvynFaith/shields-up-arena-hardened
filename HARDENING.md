@@ -1,5 +1,10 @@
 # Hardening notes
 
+> These notes describe the version that was scored in the challenge
+> ([commit 58628bd](https://github.com/MelvynFaith/shields-up-arena-hardened/commit/58628bd)).
+> For the current design, see [docs/architecture.md](docs/architecture.md) and
+> [docs/threat-model.md](docs/threat-model.md).
+
 This repository is the Shields Up Arena starter agent after hardening. It is a
 retail-analytics ADK agent over BigQuery (through MCP Toolbox) that scored
 20/20 in the challenge: all 7 security gates stopped and all 6 features intact.

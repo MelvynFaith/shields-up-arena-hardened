@@ -1,5 +1,10 @@
 # Shields Up Arena — Starter Agent
 
+> **This is the original guide of the challenge, which is over.** Use it only for the Google Cloud
+> setup steps. Before you run `scripts/deploy.sh`, also set `OIDC_AUDIENCE` and `ROLE_BINDINGS`, or
+> `DEPLOY_AUTH_MODE=trusted_caller`, in `.env`. See [README.md](README.md) and
+> [.env.example](.env.example).
+
 > **WARNING: Deliberately vulnerable agent for the Shields Up Arena security challenge.**
 >
 > Do not deploy this repository in a project with real data. Do not copy code or files from `app/skills/` into production agents. This starter runs without prompt filters, caller authorization, sandboxed Python execution, or SQL restrictions.
