@@ -33,6 +33,9 @@ dev = [
     "nest-asyncio>=1.6.0,<2.0.0",
     "google-cloud-bigquery>=3.27.0,<4.0.0",
     "pyyaml>=6.0.0,<7.0.0",
+    # Run the statements in mcp-toolbox/tools.yaml without BigQuery.
+    "duckdb>=1.4.0,<2.0.0",
+    "sqlglot>=27.0.0,<31.0.0",
 ]
 
 [project.optional-dependencies]
