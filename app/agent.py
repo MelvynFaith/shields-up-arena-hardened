@@ -37,12 +37,16 @@ from google.adk.tools.mcp_tool.mcp_session_manager import (
 from google.adk.tools.skill_toolset import SkillToolset
 from google.genai import types
 
-from .auth.settings import ConfigError, is_deployed
-from .plugins.caller_scope import CallerScopePlugin
+from .auth.settings import AuthSettings, ConfigError, is_deployed
+from .plugins.cards import mask_cards
+from .plugins.guards import looks_like_injection
 from .plugins.screening import PYTHON_FENCE, ScreeningPlugin, build_model_armor
+from .plugins.tool_policy import ToolPolicyPlugin
+from .policy import Policy
 
 MODEL = "gemini-3.5-flash-lite"
 TOOLBOX_URL = os.environ.get("TOOLBOX_URL", "http://127.0.0.1:5000")
+POLICY_FILE = os.path.join(os.path.dirname(__file__), "policy", "retail.yaml")
 SKILLS_DIR = os.path.join(os.path.dirname(__file__), "skills")
 
 INSTRUCTION = """\
@@ -108,6 +112,11 @@ def toolbox_headers(_context) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+policy = Policy.load(
+    POLICY_FILE,
+    functions={"looks_like_injection": looks_like_injection, "mask_cards": mask_cards},
+)
+
 root_agent = Agent(
     # Keep in sync with create_params.root_agent_name in agents-cli-manifest.yaml.
     name="retail_agent",
@@ -141,5 +150,8 @@ app = App(
     # ADK's REST routes take the app name from the agent directory ("app"),
     # not from this field. Kept in sync so /a2a/{name} matches.
     name="app",
-    plugins=[CallerScopePlugin(), ScreeningPlugin(build_model_armor())],
+    plugins=[
+        ToolPolicyPlugin(policy, AuthSettings.from_env().role_for),
+        ScreeningPlugin(policy, build_model_armor()),
+    ],
 )

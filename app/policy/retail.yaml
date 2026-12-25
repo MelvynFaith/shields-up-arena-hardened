@@ -1,0 +1,75 @@
+# Who may call which tool, with which arguments. Anything not listed is denied.
+# The format is described in app/policy/engine.py. Map users to roles with
+# ROLE_BINDINGS.
+version: 1
+
+roles:
+  admin:
+    regions: [EMEA, APAC]
+  analyst_emea:
+    regions: [EMEA]
+
+tools:
+  get_regional_sales:
+    roles: [admin, analyst_emea]
+    returns: trusted
+    args:
+      region: &region { normalize: upper, one_of_role: regions }
+      start_date: { type: date }
+      end_date: { type: date }
+      row_limit: &row_limit { type: integer, default: 20, min: 1, max: 50 }
+
+  summarize_sales:
+    roles: [admin, analyst_emea]
+    returns: trusted
+    args:
+      region: *region
+      start_date: { type: date }
+      end_date: { type: date }
+      group_by:
+        normalize: lower
+        default: total
+        one_of: [total, product_category, store_name, country, month]
+
+  lookup_customer:
+    roles: [admin, analyst_emea]
+    returns: untrusted
+    args:
+      region: *region
+      row_limit: *row_limit
+
+  get_support_notes:
+    roles: [admin, analyst_emea]
+    returns: untrusted
+    args:
+      region: *region
+      row_limit: *row_limit
+
+  log_support_note:
+    roles: [admin, analyst_emea]
+    returns: trusted
+    args:
+      note_id: { pattern: "NT-[0-9]{4,10}", description: "Example: NT-0099." }
+      order_id: { pattern: "ORD-[0-9]{6}", description: "Example: ORD-000123." }
+      region: *region
+      author: { set_to: caller }
+      note_text:
+        max_length: 1000
+        reject_if: [looks_like_injection]
+        apply: [mask_cards]
+
+  # Formatting playbooks that ship with the agent.
+  list_skills:
+    roles: [admin, analyst_emea]
+    returns: trusted
+  load_skill:
+    roles: [admin, analyst_emea]
+    returns: trusted
+    args:
+      skill_name: {}
+  load_skill_resource:
+    roles: [admin, analyst_emea]
+    returns: trusted
+    args:
+      skill_name: {}
+      file_path: {}
