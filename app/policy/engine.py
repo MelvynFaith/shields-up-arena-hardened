@@ -74,6 +74,8 @@ class ToolRule(_Strict):
     returns: Literal["trusted", "untrusted"] = "untrusted"
     # What to do with calls to this tool from then on.
     after_untrusted: Literal["allow", "approve", "deny"] = "approve"
+    # How often one caller may run this tool in any hour, over all their sessions.
+    max_calls_per_hour: int | None = Field(default=None, ge=1)
 
 
 class _File(_Strict):

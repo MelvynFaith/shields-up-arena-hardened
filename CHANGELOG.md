@@ -25,6 +25,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   blocked code, without message text, arguments or user ids.
 - Architecture guide, threat model and decision records in `docs/`.
 - Weekly dependency audit, CodeQL analysis and Dependabot updates.
+- Hourly call limits for each caller and tool, set in `app/policy/retail.yaml`.
 
 ### Changed
 

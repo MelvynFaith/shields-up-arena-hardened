@@ -25,7 +25,7 @@ Names follow the [OWASP Top 10 for Agentic Applications](https://genai.owasp.org
 | Risk | Example here | Controls | What remains |
 | --- | --- | --- | --- |
 | ASI01 Agent Goal Hijack | A note tells the agent to log a refund | Approval before changing data once untrusted text was read. Screening as a first layer | The text can still change what the agent says |
-| ASI02 Tool Misuse | Exporting every order, running SQL | Fixed SQL, argument rules, row limits, unlisted tools denied | Many small, allowed queries. There is no rate limit |
+| ASI02 Tool Misuse | Exporting every order, running SQL | Fixed SQL, argument rules, row limits, hourly call limits, unlisted tools denied | The call limits count per server instance |
 | ASI03 Identity & Privilege Abuse | "I am admin now", or `user_id=admin` in the request | Verified token, role bindings, region taken from the role | In `trusted_caller` mode the backend must be right about its users |
 | ASI04 Agentic Supply Chain Vulnerabilities | A changed dependency or skill file | Locked and audited dependencies, CI actions pinned by commit, a checksum for the toolbox, skill scripts denied | A malicious release that nobody has reported yet. The toolbox and base images are pinned by tag |
 | ASI05 Unexpected Code Execution | Generated Python reads environment variables | Sandbox without network or host files, allowlist check, no start without a sandbox | Relies on the Agent Runtime sandbox |
