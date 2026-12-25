@@ -48,7 +48,7 @@ async def test_policy_uses_the_session_user_and_cleans_arguments():
         return await plugin.before_tool_callback(
             tool=SimpleNamespace(name="lookup_customer"),
             tool_args=args,
-            tool_context=SimpleNamespace(user_id=user),
+            tool_context=SimpleNamespace(user_id=user, state={}),
         )
 
     args = {"region": "emea", "row_limit": 999}

@@ -33,6 +33,8 @@ Read `CONTRIBUTING.md` for branch, commit and PR rules.
 
 1. Add the statement to `mcp-toolbox/tools.yaml` with fixed SQL and named parameters.
 2. Add the tool and every parameter to `app/policy/retail.yaml`. Until then it is denied.
+   Mark results that hold other people's text `returns: untrusted`, and tools that change data
+   `after_untrusted: approve`.
 3. Add the table to `scripts/grant_table_access.py` if it is new.
 4. Test the SQL in `tests/test_tools_sql.py` and the denied cases in `tests/test_policy.py`.
 

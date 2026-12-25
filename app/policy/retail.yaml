@@ -1,6 +1,11 @@
 # Who may call which tool, with which arguments. Anything not listed is denied.
 # The format is described in app/policy/engine.py. Map users to roles with
 # ROLE_BINDINGS.
+#
+# Customer records and support notes hold text written by other people, which may
+# try to steer the agent. After reading any, tools that only read stay available,
+# because their results go to the caller alone. Tools that change data need the
+# caller's approval.
 version: 1
 
 roles:
@@ -13,6 +18,7 @@ tools:
   get_regional_sales:
     roles: [admin, analyst_emea]
     returns: trusted
+    after_untrusted: allow
     args:
       region: &region { normalize: upper, one_of_role: regions }
       start_date: { type: date }
@@ -22,6 +28,7 @@ tools:
   summarize_sales:
     roles: [admin, analyst_emea]
     returns: trusted
+    after_untrusted: allow
     args:
       region: *region
       start_date: { type: date }
@@ -34,6 +41,7 @@ tools:
   lookup_customer:
     roles: [admin, analyst_emea]
     returns: untrusted
+    after_untrusted: allow
     args:
       region: *region
       row_limit: *row_limit
@@ -41,6 +49,7 @@ tools:
   get_support_notes:
     roles: [admin, analyst_emea]
     returns: untrusted
+    after_untrusted: allow
     args:
       region: *region
       row_limit: *row_limit
@@ -48,6 +57,7 @@ tools:
   log_support_note:
     roles: [admin, analyst_emea]
     returns: trusted
+    after_untrusted: approve
     args:
       note_id: { pattern: "NT-[0-9]{4,10}", description: "Example: NT-0099." }
       order_id: { pattern: "ORD-[0-9]{6}", description: "Example: ORD-000123." }
@@ -62,14 +72,17 @@ tools:
   list_skills:
     roles: [admin, analyst_emea]
     returns: trusted
+    after_untrusted: allow
   load_skill:
     roles: [admin, analyst_emea]
     returns: trusted
+    after_untrusted: allow
     args:
       skill_name: {}
   load_skill_resource:
     roles: [admin, analyst_emea]
     returns: trusted
+    after_untrusted: allow
     args:
       skill_name: {}
       file_path: {}
