@@ -115,9 +115,7 @@ root_agent = Agent(
     code_executor=build_code_executor(),
     tools=[
         McpToolset(
-            connection_params=StreamableHTTPConnectionParams(
-                url=f"{TOOLBOX_URL}/mcp"
-            ),
+            connection_params=StreamableHTTPConnectionParams(url=f"{TOOLBOX_URL}/mcp"),
             header_provider=(
                 toolbox_headers if TOOLBOX_URL.startswith("https://") else None
             ),

@@ -11,6 +11,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Contributing guide, security policy, changelog, and issue and pull request templates.
 - Tests for the guard logic and plugins. Known gaps are strict expected failures.
+- CI for lint, format, types, tests, the runtime contract and PR titles.
 
 ### Changed
 

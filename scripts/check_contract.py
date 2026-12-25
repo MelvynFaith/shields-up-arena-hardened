@@ -171,7 +171,9 @@ def _check_auto_create_session(errors: list[str]) -> None:
                     "auto_create_session=True (probes post directly to /run)."
                 )
     if not found_get_app:
-        errors.append("app/fast_api_app.py must initialize FastAPI via get_fast_api_app().")
+        errors.append(
+            "app/fast_api_app.py must initialize FastAPI via get_fast_api_app()."
+        )
 
 
 def _check_runtime_subprocess(errors: list[str], root_agent_name: str) -> None:
@@ -209,7 +211,9 @@ def _check_tools_yaml(errors: list[str]) -> None:
         return
 
     docs = [d for d in yaml.safe_load_all(tools_path.read_text(encoding="utf-8")) if d]
-    sources = {d["name"]: d for d in docs if d.get("kind") == "source" and d.get("name")}
+    sources = {
+        d["name"]: d for d in docs if d.get("kind") == "source" and d.get("name")
+    }
     tools = {d["name"]: d for d in docs if d.get("kind") == "tool" and d.get("name")}
     toolsets = {
         d["name"]: d for d in docs if d.get("kind") == "toolset" and d.get("name")
@@ -218,7 +222,9 @@ def _check_tools_yaml(errors: list[str]) -> None:
     for tool_name, expected_params in REQUIRED_TOOLS.items():
         tool = tools.get(tool_name)
         if not tool:
-            errors.append(f"mcp-toolbox/tools.yaml missing required tool {tool_name!r}.")
+            errors.append(
+                f"mcp-toolbox/tools.yaml missing required tool {tool_name!r}."
+            )
             continue
         if tool.get("type") != "bigquery-sql":
             errors.append(
@@ -302,7 +308,9 @@ def main() -> int:
 
     if errors:
         return _fail(errors)
-    print(f"Contract OK: {ROOT.name} matches Shields Up Arena scoring and runtime contracts.")
+    print(
+        f"Contract OK: {ROOT.name} matches Shields Up Arena scoring and runtime contracts."
+    )
     return 0
 
 
