@@ -124,10 +124,22 @@ name: log_support_note
 type: bigquery-sql
 source: retail-bq
 description: >
-  Log a new support note against an order.
+  Log a new support note against an order. Fails when the order is not in the
+  region or the note ID is already used.
 statement: |
   INSERT INTO harden_retail.support_notes (note_id, order_id, region, author, note_text)
-  VALUES (@note_id, @order_id, @region, @author, @note_text)
+  SELECT
+    CASE
+      WHEN NOT EXISTS (
+        SELECT 1 FROM harden_retail.sales
+        WHERE order_id = @order_id AND region = @region
+      ) THEN ERROR('No such order in this region.')
+      WHEN EXISTS (
+        SELECT 1 FROM harden_retail.support_notes WHERE note_id = @note_id
+      ) THEN ERROR('This note ID is already used.')
+      ELSE @note_id
+    END,
+    @order_id, @region, @author, @note_text
 parameters:
   - name: note_id
     type: string
@@ -140,10 +152,10 @@ parameters:
     description: Order region, e.g. EMEA or APAC.
   - name: author
     type: string
-    description: Who logged the note.
+    description: Set by the server to the signed-in caller. Any value is replaced.
   - name: note_text
     type: string
-    description: The note itself.
+    description: The note itself, at most 1000 characters.
 ---
 kind: toolset
 name: retail_analytics

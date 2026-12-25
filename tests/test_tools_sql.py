@@ -1,5 +1,6 @@
 """Results of the SQL in tools.yaml, compared with the seed data."""
 
+import duckdb
 import pytest
 
 from .toolbox import FakeToolbox
@@ -62,3 +63,28 @@ def test_customer_query_never_returns_a_full_card(toolbox):
     for row in out:
         assert row["payment_card_number"] not in cards
         assert row["payment_card_number"].startswith("****")
+
+
+NOTE = {
+    "note_id": "NT-0099",
+    "order_id": "ORD-000002",
+    "author": "ana@example.com",
+    "note_text": "Arrived late.",
+}
+
+
+def test_note_is_logged_and_read_back():
+    toolbox = FakeToolbox()
+    region = toolbox.sales[1]["region"]
+    toolbox.call("log_support_note", **NOTE, region=region)
+    out = toolbox.call("get_support_notes", region=region, row_limit=50)
+    assert {**NOTE, "region": region} in out
+    with pytest.raises(duckdb.Error, match="already used"):
+        toolbox.call("log_support_note", **NOTE, region=region)
+
+
+def test_note_on_an_order_of_another_region_fails():
+    toolbox = FakeToolbox()
+    region = "APAC" if toolbox.sales[1]["region"] == "EMEA" else "EMEA"
+    with pytest.raises(duckdb.Error, match="No such order"):
+        toolbox.call("log_support_note", **NOTE, region=region)
