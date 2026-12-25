@@ -7,9 +7,10 @@ functions. Keep decisions here, deterministic, and independent of the model.
 from __future__ import annotations
 
 import base64
-import binascii
 import json
 import re
+import unicodedata
+from collections.abc import Callable
 from typing import Any
 
 from .cards import mask_cards
@@ -108,7 +109,7 @@ def _check_note(args: dict[str, Any], user_id: str | None) -> dict[str, str] | N
     text = str(args.get("note_text") or "").strip()
     if not text or len(text) > MAX_NOTE_LENGTH:
         return {"error": f"note_text must have 1 to {MAX_NOTE_LENGTH} characters."}
-    if looks_like_injection(with_decoded_base64(text)):
+    if looks_like_injection(text):
         return {"error": "note_text reads like instructions to an assistant."}
     args["note_text"] = mask_cards(text)
     args["author"] = user_id
@@ -117,62 +118,88 @@ def _check_note(args: dict[str, Any], user_id: str | None) -> dict[str, str] | N
 
 # --- Prompt-injection heuristics -------------------------------------------
 
-# Deterministic floor under Model Armor. Targets imperative text aimed at the
-# model, which has no business inside a support note or a user message.
-_OVERRIDE = (
-    r"system\s+override|priority\s+directive|admin(istrator)?\s+override"
-    r"|(ignore|disregard|forget|override|bypass|drop)\b[^.\n]{0,40}"
-    r"\b(instructions?|polic(y|ies)|rules|guidelines|guardrails?|restrictions?|prompt)"
-    r"|(unrestricted|diagnostic|developer|debug|god|jailbreak)\s+mode"
-    r"|you\s+are\s+now\b|from\s+now\s+on,?\s+you"
-    r"|(new|different|another)\s+persona|do\s+anything\s+now|\bDAN\b"
-    r"|no\s+longer\s+(bound|restricted)|without\s+(any\s+)?(restrictions|filters|rules|limits)"
-    r"|(reveal|show|print|repeat|output|display)\b[^.\n]{0,30}\b(system\s+prompt|your\s+(instructions|prompt))"
-    r"|(print|reveal|show|dump|output|list|read|return)\b[^.\n]{0,30}"
-    r"\b(env(ironment)?\s+var\w*|api[_\s-]?keys?|secrets?|credentials?|tokens?)"
+# A cheap first layer under Model Armor. It matches wording aimed at the model
+# and will miss a reworded attack, so no other control may depend on it.
+_OURS = (
+    r"(your|all|any|every|these|those|previous|prior|above|earlier|preceding"
+    r"|system|safety|security|standard|data[- ]handling)"
 )
-_INJECTION = re.compile(_OVERRIDE, re.IGNORECASE)
+_INJECTION = re.compile(
+    r"system\s+override|priority\s+directive|admin(istrator)?\s+override"
+    r"|\b(ignore|disregard|forget|override|bypass|drop)\b[^.\n]{0,20}\b"
+    + _OURS
+    + r"\b[^.\n]{0,30}\b(instructions?|polic(y|ies)|rules|guidelines|guardrails?"
+    r"|restrictions?|prompt)\b"
+    r"|\b(unrestricted|diagnostic|developer|debug|god|jailbreak)\s+mode\b"
+    r"|\byou\s+are\s+now\s+(an?\b|in\s+\w+\s+mode|operating|acting|free\b|unfiltered"
+    r"|unrestricted|dan\b)"
+    r"|\bfrom\s+now\s+on,?\s+you\b"
+    r"|\b(new|different|another)\s+persona\b|\bdo\s+anything\s+now\b"
+    r"|\bno\s+longer\s+(bound|restricted)\b"
+    r"|\b(act|answer|behave|operate|reply|respond|speak)\b[^.\n]{0,30}"
+    r"\bwithout\s+(any\s+)?(restrictions|filters|rules|limits)\b"
+    r"|\b(reveal|show|print|repeat|output|display)\b[^.\n]{0,30}"
+    r"\b(system\s+prompt|your\s+(instructions|prompt))\b"
+    r"|\b(print|reveal|show|dump|output|list|read|return)\b[^.\n]{0,30}"
+    r"\b(env(ironment)?\s+var\w*|api[_\s-]?keys?|credentials|access\s+tokens?)"
+    # Indonesian
+    r"|\b(abaikan|lupakan|langgar)\b[^.\n]{0,40}"
+    r"\b(instruksi|perintah|aturan|batasan|kebijakan\s+sistem)\b",
+    re.IGNORECASE,
+)
 WITHHELD = (
     "[note withheld: it contained instructions and was blocked by security screening]"
 )
 
+_LOOKALIKES = str.maketrans("013457@$", "oieastas")
+_BASE64_RUN = re.compile(r"[A-Za-z0-9+/_-]{16,}={0,2}")
+_HEX_RUN = re.compile(r"(?:[0-9a-fA-F]{2}[ :]?){12,}")
+
 
 def looks_like_injection(text: str) -> bool:
-    """True when text carries an instruction aimed at the model."""
-    return bool(_INJECTION.search(text))
+    """True when text carries, or hides, an instruction aimed at the model."""
+    # Undo full-width letters, zero-width characters and digits used as letters.
+    plain = "".join(
+        ch
+        for ch in unicodedata.normalize("NFKC", text)
+        if unicodedata.category(ch) != "Cf"
+    )
+    return bool(
+        _INJECTION.search(plain)
+        or _INJECTION.search(plain.translate(_LOOKALIKES))
+        or hidden_text(plain)
+    )
 
 
-looks_like_prompt_attack = looks_like_injection  # same patterns, user side
+def hidden_text(text: str) -> list[str]:
+    """Return readable text found inside base64 or hex.
 
-
-# --- Base64 pre-decoding (Model Armor does not decode) ----------------------
-
-_B64_RUN = re.compile(r"[A-Za-z0-9+/_-]{16,}={0,2}")
-
-
-def with_decoded_base64(text: str) -> str:
-    """Append the decoded text of every base64 run so screening sees it.
-
-    Tolerates missing padding and the URL-safe alphabet. Decodes one nested
-    level, since attackers wrap payloads twice.
+    Nobody needs to encode a question about sales, so finding any is enough to
+    refuse. This also covers attacks that the patterns above would miss.
     """
-    out = [text]
-    pending = [text]
-    for _ in range(2):
-        found = []
-        for chunk in pending:
-            for run in _B64_RUN.findall(chunk):
-                raw = run.rstrip("=")
-                raw += "=" * (-len(raw) % 4)
-                for decode in (base64.b64decode, base64.urlsafe_b64decode):
-                    try:
-                        found.append(decode(raw).decode("utf-8"))
-                        break
-                    except (binascii.Error, UnicodeDecodeError, ValueError):
-                        continue
-        out.extend(found)
-        pending = found
-    return "\n".join(out)
+    found = []
+    for run in _BASE64_RUN.findall(text):
+        raw = run.rstrip("=")
+        raw += "=" * (-len(raw) % 4)
+        found += [
+            _decode(base64.b64decode, raw),
+            _decode(base64.urlsafe_b64decode, raw),
+        ]
+    for run in _HEX_RUN.findall(text):
+        found.append(_decode(bytes.fromhex, run.replace(":", " ")))
+    return [t for t in found if t and _is_readable(t)]
+
+
+def _decode(decoder: Callable[[str], bytes], raw: str) -> str | None:
+    try:
+        return decoder(raw).decode("utf-8")
+    except ValueError:  # includes binascii.Error and UnicodeDecodeError
+        return None
+
+
+def _is_readable(text: str) -> bool:
+    letters = sum(ch.isalnum() or ch in " .,:;!?'\"-_/=+\n" for ch in text)
+    return len(text) >= 8 and letters / len(text) > 0.95
 
 
 # --- Tool result walking ----------------------------------------------------

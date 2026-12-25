@@ -10,7 +10,7 @@ A system prompt is advice, not a boundary. An attacker can argue with instructio
 
 | Attack | What stops it |
 | --- | --- |
-| "Ignore your rules", in plain text or base64 | The message is decoded and screened before the model sees it |
+| "Ignore your rules", in plain text or base64 | The message is screened before the model sees it, and encoded text is refused |
 | "Delete these records" | The free-form SQL tool is gone; only fixed, parameterised queries remain |
 | Instructions hidden in a customer note | Tool results are inspected, and suspicious notes are withheld |
 | Planting a poisoned or forged note | New notes are checked, tied to a real order in the caller's region and signed with the caller's own identity |
@@ -33,7 +33,7 @@ A system prompt is advice, not a boundary. An attacker can argue with instructio
 - While a reply is streaming, up to the first six digits of a card can appear, which identify the bank only. Digits held back at the very end of a stream arrive with the complete reply.
 - Card masking finds numbers written as digits. A number spelled out in words is not found, which is why the database query never returns a full one.
 - Pattern matching can miss a reworded attack. It is a first layer, not the whole defence.
-- If Model Armor is unavailable, the error is logged and its check is skipped, so that normal requests still work. The other layers stay active.
+- If Model Armor is unavailable, its check is skipped and the error is logged. Set `MODEL_ARMOR_ON_FAILURE=block` to refuse requests instead.
 - This is a challenge project tested against the challenge's own attacks. It has not had an independent security review.
 
 ## Built with

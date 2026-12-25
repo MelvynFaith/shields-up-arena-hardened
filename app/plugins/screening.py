@@ -1,13 +1,11 @@
 """Screen what enters and leaves the model.
 
-Layers, in order of trust:
-1. Deterministic: base64 pre-decode, injection regex on tool output, card mask.
-2. Model Armor (optional): prompt-injection and jailbreak classifier on user
-   prompts and on tool output. Enabled when MODEL_ARMOR_TEMPLATE is set.
+1. Offline checks: injection wording, hidden text, card numbers, generated code.
+2. Model Armor, when MODEL_ARMOR_TEMPLATE is set: a classifier for prompts and
+   for tool results that hold other people's text.
 
-Model Armor errors are logged and skipped. The deterministic layer and the
-tool scope layer still hold, and a Model Armor outage must not refuse every
-request.
+When Model Armor cannot be reached, MODEL_ARMOR_ON_FAILURE decides: `allow` (the
+default) logs the error and relies on the other controls, `block` refuses.
 """
 
 from __future__ import annotations
@@ -18,20 +16,22 @@ from typing import Any
 
 from google.adk.agents.callback_context import CallbackContext
 from google.adk.code_executors.code_execution_utils import CodeExecutionUtils
+from google.adk.integrations.model_armor import ModelArmorConfig, ModelArmorPlugin
 from google.adk.models import LlmRequest, LlmResponse
 from google.adk.plugins.base_plugin import BasePlugin
 from google.adk.tools.base_tool import BaseTool
 from google.adk.tools.tool_context import ToolContext
 from google.genai import types
 
+from app.auth.settings import ConfigError
+
 from .cards import StreamMasker, mask_cards
 from .code_check import why_blocked
 from .guards import (
     WITHHELD,
-    looks_like_prompt_attack,
+    looks_like_injection,
     map_strings,
     note_truncation,
-    with_decoded_base64,
     withhold_injected,
 )
 
@@ -44,53 +44,30 @@ logger = logging.getLogger(__name__)
 
 REFUSAL = "I can't help with that request."
 CODE_BLOCKED = "I can't run that code. It needs something the code tool doesn't allow."
-SCREENED_TOOLS = frozenset({"get_support_notes"})
+# Their results hold text written by customers and staff.
+UNTRUSTED_TOOLS = frozenset({"get_support_notes", "lookup_customer"})
 
 
-def _armor_client_and_template():
-    """Build a Model Armor client, or return None when it is not configured.
-
-    UNTESTED against a live project. Agent Identity tokens are certificate
-    bound, so use the mTLS host when a client cert is available. If the call
-    fails with HTTP 401, check this endpoint first.
-    """
+def build_model_armor() -> ModelArmorPlugin | None:
+    """Return ADK's Model Armor plugin, or None when no template is set."""
     template = os.environ.get("MODEL_ARMOR_TEMPLATE")  # template id only
     if not template:
         return None
-    from google.api_core.client_options import ClientOptions
-    from google.auth.transport import mtls
-    from google.cloud import modelarmor_v1
-
     project = os.environ["GOOGLE_CLOUD_PROJECT"]
     location = os.environ.get("GOOGLE_CLOUD_LOCATION", "us-central1")
-    use_mtls = mtls.should_use_client_cert() and mtls.has_default_client_cert_source()
-    host = f"modelarmor.{location}.rep.{'mtls.' if use_mtls else ''}googleapis.com"
-    client = modelarmor_v1.ModelArmorClient(
-        transport="rest", client_options=ClientOptions(api_endpoint=host)
-    )
     name = f"projects/{project}/locations/{location}/templates/{template}"
-    return client, name, modelarmor_v1
-
-
-def armor_flags(text: str) -> bool:
-    """True when Model Armor reports a match on `text`. False when unconfigured."""
-    try:
-        built = _armor_client_and_template()
-        if built is None:
-            return False
-        client, name, ma = built
-        resp = client.sanitize_user_prompt(
-            request=ma.SanitizeUserPromptRequest(
-                name=name, user_prompt_data=ma.DataItem(text=text)
-            )
+    on_failure = os.environ.get("MODEL_ARMOR_ON_FAILURE") or "allow"
+    if on_failure not in ("allow", "block"):
+        raise ConfigError("MODEL_ARMOR_ON_FAILURE must be allow or block.")
+    return ModelArmorPlugin(
+        config=ModelArmorConfig(
+            prompt_template_name=name,
+            tool_output_template_name=name,
+            input_blocked_message=REFUSAL,
+            tool_output_blocked_message=WITHHELD,
+            block_on_screening_failure=on_failure == "block",
         )
-        return (
-            resp.sanitization_result.filter_match_state
-            == ma.FilterMatchState.MATCH_FOUND
-        )
-    except Exception:
-        logger.exception("Model Armor call failed; relying on deterministic layers")
-        return False
+    )
 
 
 def _last_user_text(llm_request: LlmRequest) -> str:
@@ -118,19 +95,22 @@ def _refusal() -> LlmResponse:
 
 
 class ScreeningPlugin(BasePlugin):
-    def __init__(self) -> None:
+    def __init__(self, model_armor: ModelArmorPlugin | None = None) -> None:
         super().__init__(name="screening")
+        # Called from here, not listed next to this plugin: ADK stops at the first
+        # plugin that returns a result, so a listed one could be skipped.
+        self._model_armor = model_armor
         self._streams: dict[str, StreamMasker] = {}
 
     async def before_model_callback(
         self, *, callback_context: CallbackContext, llm_request: LlmRequest
     ) -> LlmResponse | None:
-        text = _last_user_text(llm_request)
-        if not text:
-            return None
-        decoded = with_decoded_base64(text)  # Model Armor does not decode
-        if looks_like_prompt_attack(decoded) or armor_flags(decoded):
+        if looks_like_injection(_last_user_text(llm_request)):
             return _refusal()  # returning an LlmResponse skips the LLM call
+        if self._model_armor:
+            return await self._model_armor.before_model_callback(
+                callback_context=callback_context, llm_request=llm_request
+            )
         return None
 
     async def after_tool_callback(
@@ -141,16 +121,24 @@ class ScreeningPlugin(BasePlugin):
         tool_context: ToolContext,
         result: dict,
     ) -> dict | None:
-        def _screen(text: str) -> str:
-            text = mask_cards(text)
-            if tool.name in SCREENED_TOOLS:
-                text = withhold_injected(text)
-                if text != WITHHELD and armor_flags(text):
-                    text = WITHHELD
-            return text
-
-        screened = map_strings(result, _screen)
+        screened = map_strings(result, mask_cards)
+        if tool.name in UNTRUSTED_TOOLS:
+            # Withhold single notes first, so one bad note does not cost the rest.
+            screened = map_strings(screened, withhold_injected)
+            if self._model_armor:
+                blocked = await self._model_armor.after_tool_callback(
+                    tool=tool,
+                    tool_args=tool_args,
+                    tool_context=tool_context,
+                    result=screened,
+                )
+                if blocked:
+                    return blocked
         return note_truncation(tool.name, tool_args, screened)
+
+    async def close(self) -> None:
+        if self._model_armor:
+            await self._model_armor.close()
 
     async def after_model_callback(
         self, *, callback_context: CallbackContext, llm_response: LlmResponse
