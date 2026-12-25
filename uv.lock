@@ -2831,7 +2831,9 @@ dependencies = [
     { name = "opentelemetry-resourcedetector-gcp" },
     { name = "pandas" },
     { name = "protobuf" },
+    { name = "pydantic" },
     { name = "pyjwt", extra = ["crypto"] },
+    { name = "pyyaml" },
 ]
 
 [package.optional-dependencies]
@@ -2848,7 +2850,6 @@ dev = [
     { name = "nest-asyncio" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
-    { name = "pyyaml" },
     { name = "sqlglot" },
 ]
 
@@ -2868,7 +2869,9 @@ requires-dist = [
     { name = "opentelemetry-resourcedetector-gcp", specifier = "<=1.12.0a0" },
     { name = "pandas", specifier = "==2.3.3" },
     { name = "protobuf", specifier = ">=6.31.1,<7" },
+    { name = "pydantic", specifier = ">=2.0,<3" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.10.0,<3" },
+    { name = "pyyaml", specifier = ">=6.0.0,<7" },
     { name = "ruff", marker = "extra == 'lint'", specifier = ">=0.4.6,<1.0.0" },
     { name = "ty", marker = "extra == 'lint'", specifier = ">=0.0.1a0" },
 ]
@@ -2881,7 +2884,6 @@ dev = [
     { name = "nest-asyncio", specifier = ">=1.6.0,<2.0.0" },
     { name = "pytest", specifier = ">=9.0.2,<10.0.0" },
     { name = "pytest-asyncio", specifier = ">=1.0.0,<2.0.0" },
-    { name = "pyyaml", specifier = ">=6.0.0,<7.0.0" },
     { name = "sqlglot", specifier = ">=27.0.0,<31.0.0" },
 ]
 

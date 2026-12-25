@@ -24,6 +24,8 @@ dependencies = [
     "google-cloud-logging>=3.12,<4",
     "protobuf>=6.31.1,<7",
     "pyjwt[crypto]>=2.10.0,<3",
+    "pydantic>=2.0,<3",
+    "pyyaml>=6.0.0,<7",
 ]
 
 [dependency-groups]
@@ -32,7 +34,6 @@ dev = [
     "pytest-asyncio>=1.0.0,<2.0.0",
     "nest-asyncio>=1.6.0,<2.0.0",
     "google-cloud-bigquery>=3.27.0,<4.0.0",
-    "pyyaml>=6.0.0,<7.0.0",
     # Run the statements in mcp-toolbox/tools.yaml without BigQuery.
     "duckdb>=1.4.0,<2.0.0",
     "sqlglot>=27.0.0,<31.0.0",

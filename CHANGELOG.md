@@ -15,6 +15,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `summarize_sales` tool with complete totals by category, store, country or month.
 - OIDC authentication. `user_id` must match the verified token, and `ROLE_BINDINGS` maps users to
   roles.
+- Tool policy in `app/policy/retail.yaml`: roles, tools, argument rules and limits. The engine
+  denies anything the file does not list, and works with any ADK app.
 
 ### Changed
 

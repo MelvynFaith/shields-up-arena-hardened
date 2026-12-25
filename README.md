@@ -22,8 +22,8 @@ A system prompt is advice, not a boundary. An attacker can argue with instructio
 ## Where to look
 
 - [`app/plugins/screening.py`](app/plugins/screening.py): checks messages, tool results and generated code
-- [`app/plugins/caller_scope.py`](app/plugins/caller_scope.py): decides what the signed-in user may ask for
-- [`app/plugins/guards.py`](app/plugins/guards.py): the detection and masking rules
+- [`app/policy/retail.yaml`](app/policy/retail.yaml): who may call which tool, with which arguments
+- [`app/plugins/guards.py`](app/plugins/guards.py): the injection patterns
 - [`mcp-toolbox/tools.yaml`](mcp-toolbox/tools.yaml): the only database queries the agent can run
 - [`HARDENING.md`](HARDENING.md): each control in detail
 

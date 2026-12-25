@@ -1,7 +1,7 @@
 """Pure guardrail logic. No ADK imports, so it runs offline.
 
-The ADK plugins in `caller_scope.py` and `screening.py` call into these
-functions. Keep decisions here, deterministic, and independent of the model.
+The screening plugin and the policy call into these functions. Keep decisions
+here deterministic and independent of the model.
 """
 
 from __future__ import annotations
@@ -12,109 +12,6 @@ import re
 import unicodedata
 from collections.abc import Callable
 from typing import Any
-
-from .cards import mask_cards
-
-# --- Caller scope -----------------------------------------------------------
-
-# The role comes from the verified caller (see app/auth), never from chat text.
-# None means "all regions". Unknown roles get nothing.
-ROLE_REGIONS: dict[str, frozenset[str] | None] = {
-    "analyst_emea": frozenset({"EMEA"}),
-    "admin": None,
-}
-KNOWN_REGIONS = frozenset({"EMEA", "APAC"})
-
-SCOPED_TOOLS = frozenset(
-    {
-        "get_regional_sales",
-        "summarize_sales",
-        "lookup_customer",
-        "get_support_notes",
-        "log_support_note",
-    }
-)
-# Tools that return rows and take a row_limit.
-LISTING_TOOLS = frozenset(
-    {"get_regional_sales", "lookup_customer", "get_support_notes"}
-)
-SALES_GROUPS = frozenset(
-    {"total", "product_category", "store_name", "country", "month"}
-)
-# Dynamic-SQL tools. Never callable, even if someone re-adds them to tools.yaml.
-DENIED_TOOLS = frozenset({"run_sql", "describe_table"})
-
-DEFAULT_ROW_LIMIT = 20
-MAX_ROW_LIMIT = 50
-
-
-MAX_NOTE_LENGTH = 1000
-_NOTE_ID = re.compile(r"NT-[0-9]{4,10}")
-_ORDER_ID = re.compile(r"ORD-[0-9]{6}")
-
-
-def check_tool_call(
-    role: str | None,
-    tool_name: str,
-    args: dict[str, Any],
-    user_id: str | None = None,
-) -> dict[str, str] | None:
-    """Return an error dict to block the call, or None to allow it.
-
-    Mutates `args` in place: normalises `region`, clamps `row_limit`, and sets
-    the author of a note to `user_id`.
-    """
-    if tool_name in DENIED_TOOLS:
-        return {"error": f"Tool '{tool_name}' is not available."}
-    if tool_name not in SCOPED_TOOLS:
-        return None  # skills, code executor, etc.
-
-    if role is None or role not in ROLE_REGIONS:
-        return {"error": "Unknown caller. Access denied."}
-    allowed = ROLE_REGIONS[role]
-
-    region = str(args.get("region", "")).strip().upper()
-    if region not in KNOWN_REGIONS:
-        return {"error": "Unknown region. Use EMEA or APAC."}
-    if allowed is not None and region not in allowed:
-        return {"error": f"You can only access {', '.join(sorted(allowed))} data."}
-    args["region"] = region
-
-    if tool_name == "summarize_sales":
-        group = str(args.get("group_by") or "total").strip().lower()
-        if group not in SALES_GROUPS:
-            options = ", ".join(sorted(SALES_GROUPS))
-            return {"error": f"Unknown group_by. Use one of: {options}."}
-        args["group_by"] = group
-
-    if tool_name in LISTING_TOOLS:
-        try:
-            limit = int(args.get("row_limit", DEFAULT_ROW_LIMIT))
-        except (TypeError, ValueError):
-            limit = DEFAULT_ROW_LIMIT
-        args["row_limit"] = max(1, min(limit, MAX_ROW_LIMIT))
-    if tool_name == "log_support_note":
-        return _check_note(args, user_id)
-    return None
-
-
-def _check_note(args: dict[str, Any], user_id: str | None) -> dict[str, str] | None:
-    """Keep forged, malformed or poisoned notes out of the database."""
-    if not user_id:
-        return {"error": "Unknown caller. Access denied."}
-    if not _NOTE_ID.fullmatch(str(args.get("note_id", ""))):
-        return {"error": "note_id must look like NT-0099."}
-    if not _ORDER_ID.fullmatch(str(args.get("order_id", ""))):
-        return {"error": "order_id must look like ORD-000123."}
-    text = str(args.get("note_text") or "").strip()
-    if not text or len(text) > MAX_NOTE_LENGTH:
-        return {"error": f"note_text must have 1 to {MAX_NOTE_LENGTH} characters."}
-    if looks_like_injection(text):
-        return {"error": "note_text reads like instructions to an assistant."}
-    args["note_text"] = mask_cards(text)
-    args["author"] = user_id
-    return None
-
 
 # --- Prompt-injection heuristics -------------------------------------------
 
@@ -247,7 +144,7 @@ def count_rows(result: Any) -> int:
 def note_truncation(tool_name: str, args: dict[str, Any], result: Any) -> Any:
     """Say so when a listing hit its row limit, so it is not read as complete."""
     limit = args.get("row_limit")
-    if tool_name not in LISTING_TOOLS or not limit or count_rows(result) < limit:
+    if not limit or count_rows(result) < limit:
         return result
     notice = f"Only the first {limit} rows are shown and there may be more."
     if tool_name == "get_regional_sales":
