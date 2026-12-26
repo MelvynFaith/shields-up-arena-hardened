@@ -18,7 +18,7 @@ dependencies = [
     "opentelemetry-instrumentation-google-genai==0.7b1",
     "opentelemetry-resourcedetector-gcp<=1.12.0a0",
     "google-cloud-modelarmor==0.7.4",
-    "matplotlib==3.10.7",
+    "matplotlib==3.11.2",
     "pandas==2.3.3",
     "a2a-sdk[http-server]>=1.0,<2",
     "google-cloud-logging>=3.12,<4",
