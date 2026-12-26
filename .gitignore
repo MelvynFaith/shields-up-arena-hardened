@@ -210,7 +210,6 @@ deployment_metadata.json.*
 .vscode/mcp.json
 .mcp.json
 .codex/
-.claude/settings.local.json
 .sandbox-warm
 mcp-toolbox/bin/
 bin/
@@ -229,6 +228,5 @@ credentials*.json
 # Shields Up Arena helper skill (installed mid-challenge)
 .agents/skills/shields-up-coach/
 .gemini/skills/shields-up-coach/
-.claude/skills/shields-up-coach/
 COACH_GUIDE.md
 learning-report.html
