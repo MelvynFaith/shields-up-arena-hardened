@@ -24,7 +24,7 @@ dependencies = [
     "google-cloud-logging>=3.12,<4",
     "protobuf>=6.31.1,<7",
     "pyjwt[crypto]>=2.15.0,<3",
-    "pydantic>=2.0,<3",
+    "pydantic>=2.14.4,<3",
     "pyyaml>=6.0.0,<7",
 ]
 
