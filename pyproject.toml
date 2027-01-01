@@ -9,19 +9,19 @@ requires-python = ">=3.11,<3.14"
 # Below google-adk 2.14.0, google-genai 2.34.0, google-cloud-aiplatform 2.7.0 and
 # google-auth 2.62.1, AgentEngineSandboxCodeExecutor gets a 401 under Agent Identity.
 dependencies = [
-    "google-adk[gcp,otel-gcp,mcp]==2.14.0",
+    "google-adk[gcp,otel-gcp,mcp]==2.17.1",
     "google-genai==2.34.0",
-    "google-auth==2.62.1",
-    "google-cloud-aiplatform[agent-engines]==2.7.0",
-    "google-cloud-agentplatform[agent-engines]==2.7.0",
+    "google-auth==2.63.7",
+    "google-cloud-aiplatform[agent-engines]==2.13.0",
+    "google-cloud-agentplatform[agent-engines]==2.13.0",
     # Version the trace content capture settings were verified against.
     "opentelemetry-instrumentation-google-genai==0.7b1",
     "opentelemetry-resourcedetector-gcp<=1.12.0a0",
-    "google-cloud-modelarmor==0.7.4",
+    "google-cloud-modelarmor==0.7.5",
     "matplotlib==3.10.7",
     "pandas==2.3.3",
     "a2a-sdk[http-server]>=1.0,<2",
-    "google-cloud-logging>=3.12,<4",
+    "google-cloud-logging>=3.17.3,<4",
     "protobuf>=6.31.1,<7",
     "pyjwt[crypto]>=2.15.0,<3",
     "pydantic>=2.0,<3",
